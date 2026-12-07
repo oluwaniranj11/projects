@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F5F2EC"/>
+      <stop offset="100%" stop-color="#EAE4D9"/>
+    </linearGradient>
+    <linearGradient id="merino" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3C3F44"/>
+      <stop offset="100%" stop-color="#25272B"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="800" fill="url(#bg)"/>
+  <ellipse cx="300" cy="645" rx="120" ry="15" fill="#D5CEC2" opacity="0.6"/>
+  <!-- Mock Neck Short-Sleeve Knit -->
+  <path d="M258 158 L342 158 L348 192 L412 215 L458 318 L404 345 L382 280 L382 590 L218 590 L218 280 L196 345 L142 318 L188 215 L252 192 Z" fill="url(#merino)" stroke="#1B1D20" stroke-width="2"/>
+  <!-- Mock Neck Ribbing -->
+  <rect x="256" y="156" width="88" height="36" rx="4" fill="#2D3034" stroke="#1B1D20" stroke-width="1.5"/>
+  <path d="M266 158 L266 190 M280 158 L280 190 M294 158 L294 190 M308 158 L308 190 M322 158 L322 190 M336 158 L336 190" stroke="#45484E" stroke-width="1"/>
+  <!-- Hem Ribbing -->
+  <rect x="218" y="566" width="164" height="24" fill="#24262A"/>
+</svg>

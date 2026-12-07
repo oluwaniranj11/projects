@@ -1,0 +1,72 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Autumn / Winter '26";
+}
+
+<section class="hero">
+    <img src="~/images/hero-editorial.jpg" alt="Atelier Verve Autumn Winter Editorial" class="hero-bg" />
+    <div class="hero-scrim"></div>
+    <div class="container hero-content">
+        <span class="eyebrow">Autumn / Winter 2026 Collection</span>
+        <h1>Quiet Architecture in Tactile Form.</h1>
+        <p>Double-faced Italian virgin wool, Grade-A cashmere, and Goodyear-welted calfskin designed for enduring daily rituals.</p>
+        <div class="hero-cta-group">
+            <a asp-page="/Shop/Index" class="btn btn-light">Explore Collection</a>
+            <a asp-page="/Shop/Index" asp-route-category="outerwear" class="btn btn-outline" style="color:#FAF8F5;border-color:rgba(250,248,245,0.6);">Shop Outerwear</a>
+        </div>
+    </div>
+</section>
+
+<section class="section-sm">
+    <div class="container">
+        <div class="category-grid">
+            @foreach (var cat in Model.Categories)
+            {
+                <a asp-page="/Shop/Index" asp-route-category="@cat.Slug" class="category-tile">
+                    <h3>@cat.Name</h3>
+                    <p>@cat.Description</p>
+                    <span>Explore &rarr;</span>
+                </a>
+            }
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="section-header">
+            <div>
+                <span class="eyebrow" style="color:var(--terracotta);">Curated Edit</span>
+                <h2 class="section-title">Featured Pieces</h2>
+            </div>
+            <a asp-page="/Shop/Index" class="section-link">View All 12 Pieces</a>
+        </div>
+
+        <div class="product-grid">
+            @foreach (var product in Model.FeaturedProducts)
+            {
+                <partial name="_ProductCard" model="product" />
+            }
+        </div>
+    </div>
+</section>
+
+<section class="editorial-band">
+    <div class="container">
+        <div class="pillars-grid">
+            <div class="pillar">
+                <h4>European &amp; Japanese Mills</h4>
+                <p>Every fabric is traceable to family-owned mills in Biella, Como, Porto, and Okayama—prioritizing virgin wool, organic cotton, and vegetable-tanned hides.</p>
+            </div>
+            <div class="pillar">
+                <h4>Small-Batch Tailoring</h4>
+                <p>Produced in numbered micro-editions to eliminate excess inventory while preserving hand-finished seams and horn hardware.</p>
+            </div>
+            <div class="pillar">
+                <h4>Complimentary Express Courier</h4>
+                <p>Orders over $250 ship complimentary worldwide in recycled linen garment dust bags with 30-day effortless returns.</p>
+            </div>
+        </div>
+    </div>
+</section>

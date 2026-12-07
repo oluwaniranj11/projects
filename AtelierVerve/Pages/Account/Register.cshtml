@@ -1,0 +1,46 @@
+@page
+@model AtelierVerve.Pages.Account.RegisterModel
+@{
+    ViewData["Title"] = "Create Account";
+}
+
+<div class="auth-wrap">
+    <div class="panel">
+        <span class="eyebrow" style="color:var(--terracotta);">Client Registration</span>
+        <h1 style="font-family:var(--serif);font-size:34px;font-weight:400;margin:0 0 20px;">Create Account</h1>
+
+        <form method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+            <div class="field">
+                <label asp-for="Input.FullName"></label>
+                <input asp-for="Input.FullName" class="input-control" placeholder="Elena Rostova" />
+                <span asp-validation-for="Input.FullName" class="text-danger"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="Input.Email"></label>
+                <input asp-for="Input.Email" class="input-control" placeholder="elena@example.com" />
+                <span asp-validation-for="Input.Email" class="text-danger"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="Input.Password"></label>
+                <input asp-for="Input.Password" class="input-control" />
+                <span asp-validation-for="Input.Password" class="text-danger"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="Input.ConfirmPassword"></label>
+                <input asp-for="Input.ConfirmPassword" class="input-control" />
+                <span asp-validation-for="Input.ConfirmPassword" class="text-danger"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">Create Account</button>
+        </form>
+
+        <p style="margin-top:20px;font-size:13.5px;text-align:center;color:var(--ink-muted);">
+            Already have an account? <a asp-page="/Account/Login" style="color:var(--ink);font-weight:600;text-decoration:underline;">Sign in</a>
+        </p>
+    </div>
+</div>

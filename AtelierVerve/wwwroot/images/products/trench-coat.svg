@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F5F2EC"/>
+      <stop offset="100%" stop-color="#EAE4D9"/>
+    </linearGradient>
+    <linearGradient id="olive" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4E5847"/>
+      <stop offset="100%" stop-color="#353D30"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="800" fill="url(#bg)"/>
+  <ellipse cx="300" cy="705" rx="140" ry="18" fill="#D5CEC2" opacity="0.6"/>
+  <!-- Trench Coat Silhouette -->
+  <path d="M235 155 L265 135 Q300 148 335 135 L365 155 L435 215 L455 445 L412 452 L392 260 L388 670 L212 670 L208 260 L188 452 L145 445 L165 215 Z" fill="url(#olive)" stroke="#2A3026" stroke-width="2"/>
+  <!-- Storm Flap & Lapels -->
+  <path d="M265 135 L298 245 L245 220 Z" fill="#5A6652" stroke="#2A3026" stroke-width="1.5"/>
+  <path d="M335 135 L302 245 L355 220 Z" fill="#5A6652" stroke="#2A3026" stroke-width="1.5"/>
+  <path d="M298 240 L298 670" stroke="#2A3026" stroke-width="1.5" opacity="0.7"/>
+  <!-- Waist Belt -->
+  <rect x="206" y="340" width="188" height="22" rx="2" fill="#3D4637" stroke="#2A3026" stroke-width="1.5"/>
+  <rect x="288" y="337" width="24" height="28" rx="3" fill="none" stroke="#B7A98B" stroke-width="3"/>
+  <!-- Buttons -->
+  <circle cx="282" cy="285" r="5" fill="#23271F"/>
+  <circle cx="318" cy="285" r="5" fill="#23271F"/>
+  <circle cx="282" cy="410" r="5" fill="#23271F"/>
+  <circle cx="318" cy="410" r="5" fill="#23271F"/>
+</svg>

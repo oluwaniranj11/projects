@@ -1,0 +1,138 @@
+@page "/Admin"
+@model AtelierVerve.Pages.Admin.IndexModel
+@{
+    ViewData["Title"] = "Admin Studio";
+}
+
+<div class="container" style="padding-bottom:80px;">
+    <div class="page-header" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px;">
+        <div>
+            <span class="eyebrow" style="color:var(--terracotta);">Atelier Operations</span>
+            <h1>Admin Studio</h1>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            @if (Model.CanManageUsersOrRoles)
+            {
+                <a asp-page="/Admin/Users" class="btn btn-outline btn-sm">Users &amp; Permissions</a>
+            }
+            @if (Model.CanViewCatalog)
+            {
+                <a asp-page="/Admin/Products" class="btn btn-outline btn-sm">Manage Products</a>
+            }
+            @if (Model.CanCreateEditCatalog)
+            {
+                <a asp-page="/Admin/ProductForm" class="btn btn-primary btn-sm">+ New Product</a>
+            }
+        </div>
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-label">Paid Revenue</div>
+            <div class="kpi-value">$@Model.TotalRevenue.ToString("N2")</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Total Orders</div>
+            <div class="kpi-value">@Model.TotalOrders</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Active SKUs</div>
+            <div class="kpi-value">@Model.ActiveProducts</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Low Stock Alerts (&le;10)</div>
+            <div class="kpi-value" style="color:@(Model.LowStockCount > 0 ? "var(--terracotta)" : "var(--ink)");">@Model.LowStockCount</div>
+        </div>
+    </div>
+
+    @if (Model.CanViewOrders)
+    {
+        <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin-bottom:16px;">Orders &amp; Fulfillment</h2>
+        <div style="overflow-x:auto;margin-bottom:44px;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Order</th>
+                        <th>Client</th>
+                        <th>Items</th>
+                        <th>Payment</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        @if (Model.CanUpdateOrderStatus)
+                        {
+                            <th>Update</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in Model.RecentOrders)
+                    {
+                        <tr>
+                            <td>
+                                <strong>@order.OrderNumber</strong>
+                                <div style="font-size:12px;color:var(--ink-muted);">@order.CreatedAt.ToString("MMM dd, yyyy")</div>
+                            </td>
+                            <td>
+                                <div>@order.CustomerName</div>
+                                <div style="font-size:12px;color:var(--ink-muted);">@order.CustomerEmail</div>
+                            </td>
+                            <td>@order.Items.Sum(i => i.Quantity)</td>
+                            <td>@order.PaymentProvider (@order.PaymentStatus)</td>
+                            <td><strong>$@order.TotalAmount.ToString("N2")</strong></td>
+                            <td><span class="status-pill status-@order.Status">@order.Status</span></td>
+                            @if (Model.CanUpdateOrderStatus)
+                            {
+                                <td>
+                                    <form method="post" asp-page-handler="UpdateStatus" style="display:flex;gap:6px;align-items:center;">
+                                        <input type="hidden" name="orderId" value="@order.Id" />
+                                        <select name="status" class="select-control" style="padding:6px 8px;font-size:12px;width:auto;">
+                                            @foreach (OrderStatus st in Enum.GetValues(typeof(OrderStatus)))
+                                            {
+                                                <option value="@st" selected="@(order.Status == st)">@st</option>
+                                            }
+                                        </select>
+                                        <button type="submit" class="btn btn-outline btn-sm">Save</button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (Model.LowStockProducts.Count > 0 && Model.CanViewCatalog)
+    {
+        <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin-bottom:16px;">Low Stock Pieces</h2>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Piece</th>
+                    <th>SKU</th>
+                    <th>Category</th>
+                    <th>Remaining</th>
+                    @if (Model.CanCreateEditCatalog)
+                    {
+                        <th>Action</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model.LowStockProducts)
+                {
+                    <tr>
+                        <td><strong>@p.Name</strong></td>
+                        <td>@p.Sku</td>
+                        <td>@p.Category?.Name</td>
+                        <td><strong style="color:var(--terracotta);">@p.StockQuantity</strong></td>
+                        @if (Model.CanCreateEditCatalog)
+                        {
+                            <td><a asp-page="/Admin/ProductForm" asp-route-id="@p.Id" class="btn btn-outline btn-sm">Restock</a></td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>

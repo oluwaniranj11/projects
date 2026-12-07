@@ -1,0 +1,56 @@
+@model AtelierVerve.Models.Product
+@{
+    var sizes = Model.GetSizeList();
+}
+<article class="product-card">
+    <div class="product-thumb-wrap">
+        <a asp-page="/Product/Detail" asp-route-slug="@Model.Slug">
+            <img src="@Model.ImageUrl" alt="@Model.Name" loading="lazy" />
+        </a>
+        @if (Model.CompareAtPrice.HasValue && Model.CompareAtPrice > Model.Price)
+        {
+            <span class="badge-tag badge-sale">Archive Offer</span>
+        }
+        else if (Model.IsFeatured)
+        {
+            <span class="badge-tag">Featured</span>
+        }
+
+        @if (Model.StockQuantity > 0)
+        {
+            <div class="quick-add-bar">
+                @if (sizes.Count > 1)
+                {
+                    <select class="quick-size-select" aria-label="Select size for @Model.Name">
+                        @foreach (var s in sizes)
+                        {
+                            <option value="@s">@s</option>
+                        }
+                    </select>
+                }
+                else
+                {
+                    <span style="font-size:11px;color:var(--ink-muted);padding:0 6px;">@(sizes.FirstOrDefault() ?? "One Size")</span>
+                }
+                <button type="button" class="btn btn-primary btn-sm" data-quick-add="@Model.Id">Quick Add</button>
+            </div>
+        }
+        else
+        {
+            <span class="badge-tag" style="top:auto;bottom:12px;">Sold Out</span>
+        }
+    </div>
+
+    <div class="product-cat">@Model.Category?.Name</div>
+    <h3 class="product-name">
+        <a asp-page="/Product/Detail" asp-route-slug="@Model.Slug">@Model.Name</a>
+    </h3>
+    <div class="product-price-row">
+        <span>$@Model.Price.ToString("N2")</span>
+        @if (Model.CompareAtPrice.HasValue && Model.CompareAtPrice > Model.Price)
+        {
+            <span class="price-compare">$@Model.CompareAtPrice.Value.ToString("N2")</span>
+        }
+        <span class="swatch-dot" title="@Model.ColorName" style="background-color:@Model.ColorHex;"></span>
+    </div>
+</article>

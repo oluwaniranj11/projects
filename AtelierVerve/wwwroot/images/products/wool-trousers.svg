@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F5F2EC"/>
+      <stop offset="100%" stop-color="#EAE4D9"/>
+    </linearGradient>
+    <linearGradient id="noir" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#28282B"/>
+      <stop offset="100%" stop-color="#141416"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="800" fill="url(#bg)"/>
+  <ellipse cx="300" cy="708" rx="125" ry="15" fill="#D5CEC2" opacity="0.6"/>
+  <!-- Wide-Leg Pleated Trousers -->
+  <path d="M214 132 L386 132 L408 320 L422 678 L314 678 L300 340 L286 678 L178 678 L192 320 Z" fill="url(#noir)" stroke="#101012" stroke-width="2"/>
+  <!-- Waistband & Button -->
+  <rect x="214" y="132" width="172" height="30" fill="#1C1C1F" stroke="#101012" stroke-width="1.5"/>
+  <circle cx="308" cy="147" r="4" fill="#8C867B"/>
+  <!-- Pleat Creases -->
+  <line x1="252" y1="162" x2="232" y2="672" stroke="#3D3D42" stroke-width="1.5"/>
+  <line x1="348" y1="162" x2="368" y2="672" stroke="#3D3D42" stroke-width="1.5"/>
+  <line x1="268" y1="162" x2="262" y2="260" stroke="#3D3D42" stroke-width="1.2"/>
+  <line x1="332" y1="162" x2="338" y2="260" stroke="#3D3D42" stroke-width="1.2"/>
+</svg>

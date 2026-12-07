@@ -1,0 +1,141 @@
+@page "/Product/{slug}"
+@model AtelierVerve.Pages.Product.DetailModel
+@{
+    ViewData["Title"] = Model.Item.Name;
+    var sizes = Model.Item.GetSizeList();
+}
+
+<div class="container">
+    <nav style="padding-top:24px;font-size:12px;color:var(--ink-muted);letter-spacing:0.06em;text-transform:uppercase;">
+        <a asp-page="/Index">Home</a> /
+        <a asp-page="/Shop/Index" asp-route-category="@Model.Item.Category?.Slug">@Model.Item.Category?.Name</a> /
+        <span style="color:var(--ink);">@Model.Item.Name</span>
+    </nav>
+
+    <div class="pdp-grid">
+        <div class="pdp-media">
+            <img src="@Model.Item.ImageUrl" alt="@Model.Item.Name" />
+        </div>
+
+        <div class="pdp-info">
+            <span class="eyebrow" style="color:var(--terracotta);">@Model.Item.Category?.Name</span>
+            <h1>@Model.Item.Name</h1>
+
+            <div class="pdp-price">
+                <span>$@Model.Item.Price.ToString("N2")</span>
+                @if (Model.Item.CompareAtPrice.HasValue && Model.Item.CompareAtPrice > Model.Item.Price)
+                {
+                    <span class="price-compare">$@Model.Item.CompareAtPrice.Value.ToString("N2")</span>
+                }
+            </div>
+
+            <p style="color:var(--ink-muted);margin-bottom:24px;">@Model.Item.Description</p>
+
+            <div style="margin-bottom:16px;font-size:13px;">
+                <strong>Color:</strong> @Model.Item.ColorName
+                <span class="swatch-dot" style="background-color:@Model.Item.ColorHex;vertical-align:middle;margin-left:8px;"></span>
+            </div>
+
+            <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;text-transform:uppercase;letter-spacing:0.1em;font-weight:600;">
+                    <span>Select Size</span>
+                    <span style="color:var(--ink-muted);">
+                        @(Model.Item.StockQuantity > 0 ? $"{Model.Item.StockQuantity} in stock" : "Sold out")
+                    </span>
+                </div>
+                <div class="size-pills" id="pdpSizePills">
+                    @for (var i = 0; i < sizes.Count; i++)
+                    {
+                        <button type="button" class="size-pill @(i == 0 ? "active" : "")" data-size="@sizes[i]">@sizes[i]</button>
+                    }
+                </div>
+            </div>
+
+            <div style="display:flex;gap:12px;align-items:center;">
+                <div class="qty-stepper" style="height:46px;">
+                    <button type="button" id="pdpQtyMinus" style="height:44px;width:38px;">&minus;</button>
+                    <span id="pdpQtyVal" style="min-width:34px;">1</span>
+                    <button type="button" id="pdpQtyPlus" style="height:44px;width:38px;">+</button>
+                </div>
+
+                @if (Model.Item.StockQuantity > 0)
+                {
+                    <button type="button" id="pdpAddBtn" class="btn btn-primary" style="flex:1;height:46px;">
+                        Add to Bag &mdash; $@Model.Item.Price.ToString("N2")
+                    </button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-outline" disabled style="flex:1;height:46px;opacity:0.5;">Sold Out</button>
+                }
+            </div>
+
+            <div class="pdp-specs">
+                <div class="pdp-spec-row">
+                    <span>Composition</span>
+                    <strong>@Model.Item.Material</strong>
+                </div>
+                <div class="pdp-spec-row">
+                    <span>SKU</span>
+                    <span>@Model.Item.Sku</span>
+                </div>
+                <div class="pdp-spec-row">
+                    <span>Delivery</span>
+                    <span>Complimentary express shipping over $250</span>
+                </div>
+                <div class="pdp-spec-row">
+                    <span>Returns</span>
+                    <span>30-day atelier exchange or full refund</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.Related.Count > 0)
+    {
+        <section class="section" style="padding-top:24px;border-top:1px solid var(--border);">
+            <div class="section-header" style="border-bottom:none;margin-bottom:20px;">
+                <h2 class="section-title" style="font-size:32px;">Pair With</h2>
+                <a asp-page="/Shop/Index" class="section-link">View All</a>
+            </div>
+            <div class="product-grid">
+                @foreach (var rel in Model.Related)
+                {
+                    <partial name="_ProductCard" model="rel" />
+                }
+            </div>
+        </section>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            let selectedSize = "@(sizes.FirstOrDefault() ?? "One Size")";
+            let qty = 1;
+            const maxStock = @Model.Item.StockQuantity;
+
+            document.querySelectorAll('#pdpSizePills .size-pill').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('#pdpSizePills .size-pill').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    selectedSize = btn.dataset.size;
+                });
+            });
+
+            const qtyEl = document.getElementById('pdpQtyVal');
+            document.getElementById('pdpQtyMinus')?.addEventListener('click', () => {
+                qty = Math.max(1, qty - 1);
+                qtyEl.textContent = qty;
+            });
+            document.getElementById('pdpQtyPlus')?.addEventListener('click', () => {
+                qty = Math.min(Math.max(1, maxStock), qty + 1);
+                qtyEl.textContent = qty;
+            });
+
+            document.getElementById('pdpAddBtn')?.addEventListener('click', () => {
+                window.AtelierCart.add(@Model.Item.Id, selectedSize, qty);
+            });
+        })();
+    </script>
+}

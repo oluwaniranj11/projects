@@ -1,0 +1,75 @@
+@page "/Checkout/Confirmation"
+@model AtelierVerve.Pages.Checkout.ConfirmationModel
+@{
+    ViewData["Title"] = $"Order {Model.Order.OrderNumber}";
+}
+
+<div class="container" style="max-width:860px;padding:56px 24px 88px;">
+    <div class="panel">
+        <span class="eyebrow" style="color:var(--success);">Order Confirmed</span>
+        <h1 style="font-family:var(--serif);font-size:40px;font-weight:400;margin:0 0 8px;">Thank you, @Model.Order.CustomerName.</h1>
+        <p style="color:var(--ink-muted);margin:0 0 28px;">
+            Order <strong>@Model.Order.OrderNumber</strong> has been recorded via <strong>@Model.Order.PaymentProvider</strong>
+            (Ref: <code>@(Model.Order.PaymentReference ?? "N/A")</code>).
+        </p>
+
+        <div class="form-grid-2" style="padding:20px;background:var(--bg);border:1px solid var(--border);margin-bottom:28px;">
+            <div>
+                <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.12em;color:var(--ink-muted);margin-bottom:6px;">Shipping To</div>
+                <strong>@Model.Order.CustomerName</strong><br />
+                @Model.Order.ShippingAddress<br />
+                @Model.Order.City, @Model.Order.PostalCode<br />
+                @Model.Order.Country
+            </div>
+            <div>
+                <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.12em;color:var(--ink-muted);margin-bottom:6px;">Order Status</div>
+                <span class="status-pill status-@Model.Order.Status">@Model.Order.Status</span>
+                <div style="margin-top:10px;font-size:13px;color:var(--ink-muted);">
+                    Placed @Model.Order.CreatedAt.ToString("MMM dd, yyyy HH:mm") UTC
+                </div>
+            </div>
+        </div>
+
+        <table class="data-table" style="margin-bottom:24px;">
+            <thead>
+                <tr>
+                    <th>Piece</th>
+                    <th>Size</th>
+                    <th>Qty</th>
+                    <th>Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Order.Items)
+                {
+                    <tr>
+                        <td>
+                            <div style="display:flex;align-items:center;gap:12px;">
+                                <img src="@item.ProductImageUrl" alt="@item.ProductName" style="width:48px;height:62px;object-fit:cover;border:1px solid var(--border);" />
+                                <span>@item.ProductName</span>
+                            </div>
+                        </td>
+                        <td>@item.SelectedSize</td>
+                        <td>@item.Quantity</td>
+                        <td>$@((item.UnitPrice * item.Quantity).ToString("N2"))</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <div style="max-width:340px;margin-left:auto;">
+            <div class="pdp-spec-row"><span>Subtotal</span><span>$@Model.Order.Subtotal.ToString("N2")</span></div>
+            <div class="pdp-spec-row"><span>Shipping</span><span>@(Model.Order.ShippingCost == 0 ? "Complimentary" : $"${Model.Order.ShippingCost:N2}")</span></div>
+            <div class="pdp-spec-row"><span>Tax</span><span>$@Model.Order.TaxAmount.ToString("N2")</span></div>
+            <div class="pdp-spec-row" style="font-size:17px;border-bottom:none;"><strong>Total Paid</strong><strong>$@Model.Order.TotalAmount.ToString("N2")</strong></div>
+        </div>
+
+        <div style="margin-top:28px;display:flex;gap:12px;flex-wrap:wrap;">
+            <a asp-page="/Shop/Index" class="btn btn-primary">Continue Shopping</a>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <a asp-page="/Orders/Index" class="btn btn-outline">View Order History</a>
+            }
+        </div>
+    </div>
+</div>

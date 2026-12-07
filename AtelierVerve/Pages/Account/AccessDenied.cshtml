@@ -1,0 +1,13 @@
+@page
+@{
+    ViewData["Title"] = "Access Denied";
+}
+
+<div class="auth-wrap">
+    <div class="panel" style="text-align:center;">
+        <span class="eyebrow" style="color:var(--danger);">Restricted</span>
+        <h1 style="font-family:var(--serif);font-size:34px;font-weight:400;margin:0 0 12px;">Access Denied</h1>
+        <p style="color:var(--ink-muted);margin-bottom:24px;">You need an Administrator account to open the Admin Studio.</p>
+        <a asp-page="/Account/Login" class="btn btn-primary">Sign In with Another Account</a>
+    </div>
+</div>

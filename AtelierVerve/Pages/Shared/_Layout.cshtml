@@ -1,0 +1,186 @@
+@inject CartService CartService
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+@inject PermissionService PermissionService
+@{
+    var initialCart = await CartService.GetCartAsync();
+    var currentUser = SignInManager.IsSignedIn(User) ? await UserManager.GetUserAsync(User) : null;
+    var isStaff = User.IsInRole("SuperAdmin") || User.IsInRole("Admin") || User.IsInRole("Manager");
+    var canUsersOrRoles = SignInManager.IsSignedIn(User) && (
+        await PermissionService.HasPermissionAsync(User, AppPermissions.UsersManage) ||
+        await PermissionService.HasPermissionAsync(User, AppPermissions.RolesManagePermissions));
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@(ViewData["Title"] is string t && !string.IsNullOrEmpty(t) ? $"{t} — ATELIER VERVE" : "ATELIER VERVE — Modern Apparel & Lifestyle")</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="announcement-bar">
+        <span>Complimentary express shipping on orders over $250 &nbsp;·&nbsp; Autumn / Winter ’26 Collection</span>
+    </div>
+
+    <header class="site-header">
+        <div class="container header-inner">
+            <button type="button" class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Open navigation">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+
+            <nav class="nav-links" id="mainNav">
+                <a asp-page="/Shop/Index">Shop All</a>
+                <a asp-page="/Shop/Index" asp-route-category="outerwear">Outerwear</a>
+                <a asp-page="/Shop/Index" asp-route-category="knitwear-tops">Knitwear</a>
+                <a asp-page="/Shop/Index" asp-route-category="tailoring">Tailoring</a>
+                <a asp-page="/Shop/Index" asp-route-category="footwear">Footwear</a>
+                <a asp-page="/Shop/Index" asp-route-category="leather-objects">Objects</a>
+            </nav>
+
+            <a asp-page="/Index" class="brand-logo">ATELIER VERVE</a>
+
+            <div class="header-actions">
+                <button type="button" class="icon-btn" id="openSearchBtn" aria-label="Search catalog">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><line x1="16.65" y1="16.65" x2="21" y2="21"/></svg>
+                    <span class="hide-sm">Search</span>
+                </button>
+
+                @if (SignInManager.IsSignedIn(User))
+                {
+                    <div class="account-menu">
+                        <button type="button" class="icon-btn" id="accountMenuBtn">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                            <span class="hide-sm">@(currentUser?.FullName.Split(' ').FirstOrDefault() ?? "Account")</span>
+                        </button>
+                        <div class="account-dropdown" id="accountDropdown">
+                            <div class="dropdown-header">
+                                <strong>@currentUser?.FullName</strong>
+                                <small>@currentUser?.Email</small>
+                            </div>
+                            <a asp-page="/Orders/Index">Order History</a>
+                            @if (isStaff)
+                            {
+                                <a asp-page="/Admin/Index" class="admin-link">Admin Studio</a>
+                            }
+                            @if (canUsersOrRoles)
+                            {
+                                <a asp-page="/Admin/Users" class="admin-link">Users &amp; Permissions</a>
+                            }
+                            <form method="post" asp-page="/Account/Logout">
+                                <button type="submit" class="dropdown-signout">Sign Out</button>
+                            </form>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <a asp-page="/Account/Login" class="icon-btn">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        <span class="hide-sm">Sign In</span>
+                    </a>
+                }
+
+                <button type="button" class="icon-btn bag-btn" id="openCartBtn" aria-label="Shopping bag">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                    <span>Bag (<span id="headerCartCount">@initialCart.TotalItems</span>)</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Live Search Overlay -->
+    <div class="search-overlay" id="searchOverlay" aria-hidden="true">
+        <div class="container search-inner">
+            <form method="get" asp-page="/Shop/Index" class="search-form">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><line x1="16.65" y1="16.65" x2="21" y2="21"/></svg>
+                <input type="search" name="q" id="liveSearchInput" placeholder="Search cashmere, coats, Italian calfskin..." autocomplete="off" />
+                <button type="button" class="close-btn" id="closeSearchBtn" aria-label="Close search">&times;</button>
+            </form>
+            <div class="search-results" id="liveSearchResults"></div>
+        </div>
+    </div>
+
+    <main>
+        @RenderBody()
+    </main>
+
+    <!-- Slide-out Cart Drawer -->
+    <div class="drawer-backdrop" id="cartBackdrop"></div>
+    <aside class="cart-drawer" id="cartDrawer" aria-hidden="true">
+        <div class="drawer-header">
+            <h3>Shopping Bag (<span id="drawerCartCount">@initialCart.TotalItems</span>)</h3>
+            <button type="button" class="close-btn" id="closeCartBtn" aria-label="Close bag">&times;</button>
+        </div>
+
+        <div class="shipping-meter" id="shippingMeter"></div>
+
+        <div class="drawer-body" id="cartDrawerBody">
+            <!-- Hydrated via JS -->
+        </div>
+
+        <div class="drawer-footer" id="cartDrawerFooter">
+            <div class="drawer-row">
+                <span>Subtotal</span>
+                <strong id="drawerSubtotal">$@initialCart.Subtotal.ToString("N2")</strong>
+            </div>
+            <p class="drawer-note">Shipping and estimated taxes calculated at checkout.</p>
+            <div class="drawer-actions">
+                <a asp-page="/Checkout/Index" class="btn btn-primary btn-full" id="drawerCheckoutBtn">Proceed to Checkout</a>
+                <a asp-page="/Cart/Index" class="btn btn-outline btn-full">View Full Bag</a>
+            </div>
+        </div>
+    </aside>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <footer class="site-footer">
+        <div class="container footer-grid">
+            <div class="footer-brand">
+                <span class="brand-logo">ATELIER VERVE</span>
+                <p>Architectural silhouettes and tactile natural textiles crafted in small batches across Milan, Porto, and Kyoto.</p>
+            </div>
+            <div>
+                <h4>Collections</h4>
+                <ul>
+                    <li><a asp-page="/Shop/Index" asp-route-category="outerwear">Outerwear</a></li>
+                    <li><a asp-page="/Shop/Index" asp-route-category="knitwear-tops">Knitwear &amp; Tops</a></li>
+                    <li><a asp-page="/Shop/Index" asp-route-category="tailoring">Tailoring</a></li>
+                    <li><a asp-page="/Shop/Index" asp-route-category="footwear">Footwear</a></li>
+                    <li><a asp-page="/Shop/Index" asp-route-category="leather-objects">Leather &amp; Objects</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Client Services</h4>
+                <ul>
+                    <li><a asp-page="/Orders/Index">Order History</a></li>
+                    <li><a asp-page="/Cart/Index">Shopping Bag</a></li>
+                    <li><a asp-page="/Account/Login">Client Sign In</a></li>
+                    <li><a asp-page="/Account/Register">Create Account</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Demo Credentials</h4>
+                <p class="demo-creds">
+                    <strong>Customer:</strong> claire@atelierverve.com / Customer123!<br />
+                    <strong>Admin Studio:</strong> admin@atelierverve.com / Admin123!
+                </p>
+                <a asp-page="/Admin/Index" class="footer-admin-link">Open Admin Studio &rarr;</a>
+            </div>
+        </div>
+        <div class="container footer-bottom">
+            <span>&copy; 2026 ATELIER VERVE. Built with ASP.NET Core &amp; SQLite.</span>
+            <span>All prices in USD</span>
+        </div>
+    </footer>
+
+    <script>
+        window.__INITIAL_CART__ = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(initialCart, new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase }));
+    </script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

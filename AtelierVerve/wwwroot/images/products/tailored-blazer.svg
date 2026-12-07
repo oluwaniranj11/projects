@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F5F2EC"/>
+      <stop offset="100%" stop-color="#EAE4D9"/>
+    </linearGradient>
+    <linearGradient id="graphite" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#58595E"/>
+      <stop offset="100%" stop-color="#393A3E"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="800" fill="url(#bg)"/>
+  <ellipse cx="300" cy="670" rx="135" ry="16" fill="#D5CEC2" opacity="0.6"/>
+  <!-- Double-Breasted Blazer -->
+  <path d="M225 162 L266 142 Q300 154 334 142 L375 162 L448 212 L464 495 L418 500 L394 270 L394 615 L206 615 L206 270 L182 500 L136 495 L152 212 Z" fill="url(#graphite)" stroke="#2A2B2E" stroke-width="2"/>
+  <!-- Peak Lapels -->
+  <path d="M266 142 L298 310 L238 242 L248 215 Z" fill="#63646A" stroke="#2A2B2E" stroke-width="1.5"/>
+  <path d="M334 142 L302 310 L362 242 L352 215 Z" fill="#63646A" stroke="#2A2B2E" stroke-width="1.5"/>
+  <!-- Double-Breasted Buttons -->
+  <circle cx="272" cy="365" r="6" fill="#232427"/>
+  <circle cx="328" cy="365" r="6" fill="#232427"/>
+  <circle cx="272" cy="430" r="6" fill="#232427"/>
+  <circle cx="328" cy="430" r="6" fill="#232427"/>
+  <!-- Welt Pockets -->
+  <line x1="224" y1="475" x2="274" y2="475" stroke="#232427" stroke-width="2.5"/>
+  <line x1="326" y1="475" x2="376" y2="475" stroke="#232427" stroke-width="2.5"/>
+</svg>

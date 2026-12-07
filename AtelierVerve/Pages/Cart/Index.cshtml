@@ -1,0 +1,97 @@
+@page "/Cart"
+@model AtelierVerve.Pages.Cart.IndexModel
+@{
+    ViewData["Title"] = "Shopping Bag";
+}
+
+<div class="container">
+    <div class="page-header">
+        <span class="eyebrow" style="color:var(--terracotta);">Your Selection</span>
+        <h1>Shopping Bag (@Model.Summary.TotalItems)</h1>
+    </div>
+
+    @if (Model.Summary.Items.Count == 0)
+    {
+        <div class="panel" style="text-align:center;padding:64px 24px;margin-bottom:64px;">
+            <h2 style="margin-bottom:10px;">Your bag is empty</h2>
+            <p style="color:var(--ink-muted);margin-bottom:24px;">Explore our latest outerwear, cashmere knitwear, and Italian leather goods.</p>
+            <a asp-page="/Shop/Index" class="btn btn-primary">Continue Shopping</a>
+        </div>
+    }
+    else
+    {
+        <div class="checkout-grid">
+            <div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Piece</th>
+                            <th>Size</th>
+                            <th>Price</th>
+                            <th>Quantity</th>
+                            <th>Total</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.Summary.Items)
+                        {
+                            <tr>
+                                <td>
+                                    <div style="display:flex;align-items:center;gap:14px;">
+                                        <img src="@item.ImageUrl" alt="@item.ProductName" style="width:60px;height:78px;object-fit:cover;border:1px solid var(--border);" />
+                                        <div>
+                                            <a asp-page="/Product/Detail" asp-route-slug="@item.ProductSlug" style="font-weight:600;">@item.ProductName</a>
+                                            <div style="font-size:12px;color:var(--ink-muted);">@item.ColorName</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>@item.SelectedSize</td>
+                                <td>$@item.UnitPrice.ToString("N2")</td>
+                                <td>
+                                    <form method="post" asp-page-handler="Update" style="display:flex;align-items:center;gap:6px;">
+                                        <input type="hidden" name="cartItemId" value="@item.Id" />
+                                        <input type="number" name="quantity" value="@item.Quantity" min="1" max="@item.MaxStock" class="input-control" style="width:68px;padding:6px 8px;" />
+                                        <button type="submit" class="btn btn-outline btn-sm">Update</button>
+                                    </form>
+                                </td>
+                                <td><strong>$@item.LineTotal.ToString("N2")</strong></td>
+                                <td>
+                                    <form method="post" asp-page-handler="Remove">
+                                        <input type="hidden" name="cartItemId" value="@item.Id" />
+                                        <button type="submit" style="background:none;border:none;color:var(--ink-muted);cursor:pointer;font-size:18px;" aria-label="Remove">&times;</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="panel">
+                <h3>Order Summary</h3>
+                <div class="pdp-spec-row">
+                    <span>Subtotal</span>
+                    <span>$@Model.Summary.Subtotal.ToString("N2")</span>
+                </div>
+                <div class="pdp-spec-row">
+                    <span>Express Shipping</span>
+                    <span>@(Model.Summary.ShippingCost == 0 ? "Complimentary" : $"${Model.Summary.ShippingCost:N2}")</span>
+                </div>
+                <div class="pdp-spec-row">
+                    <span>Estimated Tax (8%)</span>
+                    <span>$@Model.Summary.TaxAmount.ToString("N2")</span>
+                </div>
+                <div class="pdp-spec-row" style="font-size:17px;border-bottom:none;">
+                    <strong>Total</strong>
+                    <strong>$@Model.Summary.Total.ToString("N2")</strong>
+                </div>
+
+                <div style="margin-top:20px;display:flex;flex-direction:column;gap:10px;">
+                    <a asp-page="/Checkout/Index" class="btn btn-primary btn-full">Proceed to Checkout</a>
+                    <a asp-page="/Shop/Index" class="btn btn-outline btn-full">Continue Shopping</a>
+                </div>
+            </div>
+        </div>
+    }
+</div>

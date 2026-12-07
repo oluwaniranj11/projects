@@ -1,0 +1,152 @@
+@page "/Checkout"
+@model AtelierVerve.Pages.Checkout.IndexModel
+@{
+    ViewData["Title"] = "Checkout";
+}
+
+<div class="container">
+    <div class="page-header">
+        <span class="eyebrow" style="color:var(--terracotta);">Secure Checkout</span>
+        <h1>Shipping &amp; Payment</h1>
+    </div>
+
+    <form method="post">
+        <div class="checkout-grid">
+            <div class="panel">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+                <h2>1. Contact &amp; Shipping Address</h2>
+                <div class="form-grid-2">
+                    <div class="field">
+                        <label asp-for="Input.CustomerName"></label>
+                        <input asp-for="Input.CustomerName" class="input-control" />
+                        <span asp-validation-for="Input.CustomerName" class="text-danger"></span>
+                    </div>
+                    <div class="field">
+                        <label asp-for="Input.CustomerEmail"></label>
+                        <input asp-for="Input.CustomerEmail" class="input-control" />
+                        <span asp-validation-for="Input.CustomerEmail" class="text-danger"></span>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label asp-for="Input.ShippingAddress"></label>
+                    <input asp-for="Input.ShippingAddress" class="input-control" placeholder="42 Mercer Street, Apt 4B" />
+                    <span asp-validation-for="Input.ShippingAddress" class="text-danger"></span>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="field">
+                        <label asp-for="Input.City"></label>
+                        <input asp-for="Input.City" class="input-control" />
+                        <span asp-validation-for="Input.City" class="text-danger"></span>
+                    </div>
+                    <div class="field">
+                        <label asp-for="Input.PostalCode"></label>
+                        <input asp-for="Input.PostalCode" class="input-control" />
+                        <span asp-validation-for="Input.PostalCode" class="text-danger"></span>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label asp-for="Input.Country"></label>
+                    <input asp-for="Input.Country" class="input-control" />
+                    <span asp-validation-for="Input.Country" class="text-danger"></span>
+                </div>
+
+                <h2 style="margin-top:32px;">2. Payment Method</h2>
+
+                <label class="payment-option selected" data-pay-opt>
+                    <input type="radio" asp-for="Input.PaymentProvider" value="DemoCard" checked />
+                    <div style="flex:1;">
+                        <strong>Test Card Gateway (Instant Sandbox)</strong>
+                        <p style="margin:4px 0 12px;font-size:13px;color:var(--ink-muted);">
+                            Simulates an encrypted card authorization immediately with no external API keys required.
+                        </p>
+                        <div class="form-grid-2" style="gap:10px;">
+                            <input type="text" class="input-control" value="4242 •••• •••• 4242" readonly aria-label="Test card number" />
+                            <div style="display:flex;gap:8px;">
+                                <input type="text" class="input-control" value="08/29" readonly aria-label="Expiry" />
+                                <input type="text" class="input-control" value="424" readonly aria-label="CVC" />
+                            </div>
+                        </div>
+                    </div>
+                </label>
+
+                <label class="payment-option" data-pay-opt>
+                    <input type="radio" asp-for="Input.PaymentProvider" value="Stripe" disabled="@(!Model.IsStripeConfigured)" />
+                    <div>
+                        <strong>Stripe Checkout @(Model.IsStripeConfigured ? "(Test Mode Active)" : "(Add SecretKey in appsettings.json)")</strong>
+                        <p style="margin:4px 0 0;font-size:13px;color:var(--ink-muted);">
+                            Redirects to Stripe's hosted payment page for card, Apple Pay, and Link.
+                        </p>
+                    </div>
+                </label>
+
+                <label class="payment-option" data-pay-opt>
+                    <input type="radio" asp-for="Input.PaymentProvider" value="Paystack" disabled="@(!Model.IsPaystackConfigured)" />
+                    <div>
+                        <strong>Paystack @(Model.IsPaystackConfigured ? "(Test Mode Active)" : "(Add SecretKey in appsettings.json)")</strong>
+                        <p style="margin:4px 0 0;font-size:13px;color:var(--ink-muted);">
+                            Supports local bank cards, transfers, and mobile payments via Paystack.
+                        </p>
+                    </div>
+                </label>
+            </div>
+
+            <div class="panel">
+                <h3>Bag Summary (@Model.Cart.TotalItems)</h3>
+
+                <div style="margin-bottom:20px;">
+                    @foreach (var item in Model.Cart.Items)
+                    {
+                        <div style="display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);">
+                            <img src="@item.ImageUrl" alt="@item.ProductName" style="width:52px;height:68px;object-fit:cover;border:1px solid var(--border);" />
+                            <div style="flex:1;">
+                                <div style="font-size:13.5px;font-weight:600;">@item.ProductName</div>
+                                <div style="font-size:12px;color:var(--ink-muted);">Size @item.SelectedSize &times; @item.Quantity</div>
+                            </div>
+                            <strong style="font-size:13.5px;">$@item.LineTotal.ToString("N2")</strong>
+                        </div>
+                    }
+                </div>
+
+                <div class="pdp-spec-row">
+                    <span>Subtotal</span>
+                    <span>$@Model.Cart.Subtotal.ToString("N2")</span>
+                </div>
+                <div class="pdp-spec-row">
+                    <span>Express Shipping</span>
+                    <span>@(Model.Cart.ShippingCost == 0 ? "Complimentary" : $"${Model.Cart.ShippingCost:N2}")</span>
+                </div>
+                <div class="pdp-spec-row">
+                    <span>Estimated Tax (8%)</span>
+                    <span>$@Model.Cart.TaxAmount.ToString("N2")</span>
+                </div>
+                <div class="pdp-spec-row" style="font-size:18px;border-bottom:none;">
+                    <strong>Total Due</strong>
+                    <strong>$@Model.Cart.Total.ToString("N2")</strong>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full" style="margin-top:18px;">
+                    Complete Order &mdash; $@Model.Cart.Total.ToString("N2")
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('[data-pay-opt]').forEach(opt => {
+            opt.addEventListener('click', () => {
+                const radio = opt.querySelector('input[type="radio"]');
+                if (radio && !radio.disabled) {
+                    document.querySelectorAll('[data-pay-opt]').forEach(o => o.classList.remove('selected'));
+                    opt.classList.add('selected');
+                    radio.checked = true;
+                }
+            });
+        });
+    </script>
+}

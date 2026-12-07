@@ -1,0 +1,111 @@
+@page "/Shop"
+@model AtelierVerve.Pages.Shop.IndexModel
+@{
+    ViewData["Title"] = Model.ActiveCategory?.Name ?? "Collection";
+}
+
+<div class="container">
+    <div class="page-header">
+        <span class="eyebrow" style="color:var(--terracotta);">Atelier Verve Catalog</span>
+        <h1>@(Model.ActiveCategory?.Name ?? "All Pieces")</h1>
+        @if (Model.ActiveCategory is not null)
+        {
+            <p style="color:var(--ink-muted);margin:8px 0 0;">@Model.ActiveCategory.Description</p>
+        }
+    </div>
+
+    <div class="shop-layout">
+        <aside class="filter-sidebar">
+            <div class="filter-group">
+                <h4>Categories</h4>
+                <ul class="filter-list">
+                    <li>
+                        <a asp-page="/Shop/Index" asp-route-q="@Model.Q" asp-route-sort="@Model.Sort"
+                           class="@(string.IsNullOrEmpty(Model.Category) ? "active" : "")">All Pieces</a>
+                    </li>
+                    @foreach (var cat in Model.Categories)
+                    {
+                        <li>
+                            <a asp-page="/Shop/Index" asp-route-category="@cat.Slug" asp-route-q="@Model.Q" asp-route-sort="@Model.Sort"
+                               class="@(Model.Category == cat.Slug ? "active" : "")">@cat.Name</a>
+                        </li>
+                    }
+                </ul>
+            </div>
+
+            <form method="get" asp-page="/Shop/Index" class="filter-group">
+                <input type="hidden" name="category" value="@Model.Category" />
+                <input type="hidden" name="sort" value="@Model.Sort" />
+                <h4>Refine</h4>
+                <div class="field">
+                    <label for="filterSearch">Keyword</label>
+                    <input id="filterSearch" type="search" name="q" value="@Model.Q" placeholder="Wool, leather, tote..." class="input-control" />
+                </div>
+                <div class="field">
+                    <label for="filterMaxPrice">Max Price (USD)</label>
+                    <select id="filterMaxPrice" name="maxPrice" class="select-control">
+                        <option value="">Any price</option>
+                        <option value="200" selected="@(Model.MaxPrice == 200)">Under $200</option>
+                        <option value="350" selected="@(Model.MaxPrice == 350)">Under $350</option>
+                        <option value="500" selected="@(Model.MaxPrice == 500)">Under $500</option>
+                    </select>
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:14px;cursor:pointer;">
+                    <input type="checkbox" name="inStockOnly" value="true" checked="@Model.InStockOnly" />
+                    In-stock items only
+                </label>
+                <div style="display:flex;gap:8px;">
+                    <button type="submit" class="btn btn-primary btn-sm" style="flex:1;">Apply</button>
+                    <a asp-page="/Shop/Index" class="btn btn-outline btn-sm">Reset</a>
+                </div>
+            </form>
+        </aside>
+
+        <div>
+            <div class="shop-toolbar">
+                <span style="font-size:13px;color:var(--ink-muted);">
+                    Showing <strong>@Model.Products.Count</strong> @(Model.Products.Count == 1 ? "piece" : "pieces")
+                    @if (!string.IsNullOrWhiteSpace(Model.Q))
+                    {
+                        <span>for &ldquo;@Model.Q&rdquo;</span>
+                    }
+                </span>
+
+                <form method="get" asp-page="/Shop/Index" style="display:flex;align-items:center;gap:10px;">
+                    <input type="hidden" name="category" value="@Model.Category" />
+                    <input type="hidden" name="q" value="@Model.Q" />
+                    <input type="hidden" name="maxPrice" value="@Model.MaxPrice" />
+                    @if (Model.InStockOnly)
+                    {
+                        <input type="hidden" name="inStockOnly" value="true" />
+                    }
+                    <label for="sortSelect" style="font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:var(--ink-muted);">Sort</label>
+                    <select id="sortSelect" name="sort" class="select-control" style="width:auto;" onchange="this.form.submit()">
+                        <option value="featured" selected="@(Model.Sort == "featured")">Featured</option>
+                        <option value="newest" selected="@(Model.Sort == "newest")">Newest Arrivals</option>
+                        <option value="price_asc" selected="@(Model.Sort == "price_asc")">Price: Low to High</option>
+                        <option value="price_desc" selected="@(Model.Sort == "price_desc")">Price: High to Low</option>
+                    </select>
+                </form>
+            </div>
+
+            @if (Model.Products.Count == 0)
+            {
+                <div class="panel" style="text-align:center;padding:56px 24px;">
+                    <h3>No pieces match your filters</h3>
+                    <p style="color:var(--ink-muted);">Try clearing your keyword or broadening the price range.</p>
+                    <a asp-page="/Shop/Index" class="btn btn-outline btn-sm">View Full Catalog</a>
+                </div>
+            }
+            else
+            {
+                <div class="product-grid" style="grid-template-columns:repeat(3, 1fr);">
+                    @foreach (var product in Model.Products)
+                    {
+                        <partial name="_ProductCard" model="product" />
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F5F2EC"/>
+      <stop offset="100%" stop-color="#EAE4D9"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="800" fill="url(#bg)"/>
+  <ellipse cx="300" cy="645" rx="155" ry="18" fill="#D5CEC2" opacity="0.6"/>
+  <!-- Sculptural Draped Silk Scarf -->
+  <g transform="translate(115, 165)">
+    <rect x="0" y="0" width="370" height="440" rx="6" fill="#F4EFE6" stroke="#B56145" stroke-width="14"/>
+    <rect x="30" y="30" width="310" height="380" fill="#B56145"/>
+    <circle cx="185" cy="220" r="115" fill="#F4EFE6"/>
+    <path d="M70 220 L300 220 M185 105 L185 335" stroke="#231F1C" stroke-width="18"/>
+    <rect x="130" y="165" width="110" height="110" fill="#D9A88F" opacity="0.85"/>
+    <circle cx="185" cy="220" r="38" fill="#231F1C"/>
+  </g>
+</svg>

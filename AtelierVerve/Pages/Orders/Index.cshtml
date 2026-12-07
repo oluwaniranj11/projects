@@ -1,0 +1,55 @@
+@page "/Orders"
+@model AtelierVerve.Pages.Orders.IndexModel
+@{
+    ViewData["Title"] = "Order History";
+}
+
+<div class="container" style="padding-bottom:80px;">
+    <div class="page-header">
+        <span class="eyebrow" style="color:var(--terracotta);">Client Account</span>
+        <h1>Order History</h1>
+    </div>
+
+    @if (Model.Orders.Count == 0)
+    {
+        <div class="panel" style="text-align:center;padding:56px 24px;">
+            <h3>No orders yet</h3>
+            <p style="color:var(--ink-muted);margin-bottom:20px;">Your completed Atelier Verve purchases will appear here.</p>
+            <a asp-page="/Shop/Index" class="btn btn-primary btn-sm">Explore Collection</a>
+        </div>
+    }
+    else
+    {
+        <div style="display:flex;flex-direction:column;gap:20px;">
+            @foreach (var order in Model.Orders)
+            {
+                <div class="panel">
+                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--border);margin-bottom:16px;">
+                        <div>
+                            <strong style="font-size:16px;">@order.OrderNumber</strong>
+                            <span style="color:var(--ink-muted);font-size:13px;margin-left:10px;">@order.CreatedAt.ToString("MMM dd, yyyy")</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:14px;">
+                            <span class="status-pill status-@order.Status">@order.Status</span>
+                            <strong>$@order.TotalAmount.ToString("N2")</strong>
+                            <a asp-page="/Checkout/Confirmation" asp-route-orderNumber="@order.OrderNumber" class="btn btn-outline btn-sm">Receipt</a>
+                        </div>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(240px, 1fr));gap:14px;">
+                        @foreach (var item in order.Items)
+                        {
+                            <div style="display:flex;gap:12px;align-items:center;">
+                                <img src="@item.ProductImageUrl" alt="@item.ProductName" style="width:52px;height:66px;object-fit:cover;border:1px solid var(--border);" />
+                                <div>
+                                    <div style="font-size:13.5px;font-weight:600;">@item.ProductName</div>
+                                    <div style="font-size:12px;color:var(--ink-muted);">Size @item.SelectedSize &middot; Qty @item.Quantity &middot; $@item.UnitPrice.ToString("N2")</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

@@ -1,0 +1,55 @@
+@page
+@model AtelierVerve.Pages.Account.LoginModel
+@{
+    ViewData["Title"] = "Sign In";
+}
+
+<div class="auth-wrap">
+    <div class="panel">
+        <span class="eyebrow" style="color:var(--terracotta);">Client Access</span>
+        <h1 style="font-family:var(--serif);font-size:34px;font-weight:400;margin:0 0 20px;">Sign In</h1>
+
+        <form method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+            <div class="field">
+                <label asp-for="Input.Email"></label>
+                <input asp-for="Input.Email" class="input-control" placeholder="claire@atelierverve.com" />
+                <span asp-validation-for="Input.Email" class="text-danger"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="Input.Password"></label>
+                <input asp-for="Input.Password" class="input-control" />
+                <span asp-validation-for="Input.Password" class="text-danger"></span>
+            </div>
+
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:20px;">
+                <input asp-for="Input.RememberMe" /> Keep me signed in
+            </label>
+
+            <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+        </form>
+
+        <div style="margin-top:20px;padding-top:18px;border-top:1px solid var(--border);font-size:13px;">
+            <p style="margin:0 0 10px;color:var(--ink-muted);">Quick Demo Fill:</p>
+            <div style="display:flex;gap:8px;">
+                <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="fillDemo('claire@atelierverve.com','Customer123!')">Demo Customer</button>
+                <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="fillDemo('admin@atelierverve.com','Admin123!')">Demo Admin</button>
+            </div>
+        </div>
+
+        <p style="margin-top:20px;font-size:13.5px;text-align:center;color:var(--ink-muted);">
+            New to Atelier Verve? <a asp-page="/Account/Register" style="color:var(--ink);font-weight:600;text-decoration:underline;">Create an account</a>
+        </p>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function fillDemo(email, pass) {
+            document.getElementById('Input_Email').value = email;
+            document.getElementById('Input_Password').value = pass;
+        }
+    </script>
+}

@@ -1,0 +1,174 @@
+@page "/Admin/Users"
+@model AtelierVerve.Pages.Admin.UsersModel
+@{
+    ViewData["Title"] = "Users, Roles & Permissions";
+}
+
+<div class="container" style="padding-bottom:80px;">
+    <div class="page-header" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px;">
+        <div>
+            <span class="eyebrow" style="color:var(--terracotta);">SuperAdmin Governance</span>
+            <h1>Users, Roles &amp; Permissions</h1>
+        </div>
+        <div style="display:flex;gap:10px;">
+            <a asp-page="/Admin/Index" class="btn btn-outline btn-sm">&larr; Admin Studio</a>
+            <a asp-page="/Admin/Products" class="btn btn-outline btn-sm">Catalog</a>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <div class="alert alert-success">@Model.StatusMessage</div>
+    }
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger">@Model.ErrorMessage</div>
+    }
+
+    @if (Model.CanManageUsers)
+    {
+        <div class="checkout-grid" style="grid-template-columns:1.45fr 0.75fr;gap:28px;padding-bottom:44px;">
+            <div>
+                <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin:0 0 14px;">Registered Accounts (@Model.Users.Count)</h2>
+                <div style="overflow-x:auto;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Current Role</th>
+                                <th>Orders</th>
+                                <th>Assign Role</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var u in Model.Users)
+                            {
+                                <tr>
+                                    <td>
+                                        <strong>@u.FullName</strong>
+                                        <div style="font-size:12px;color:var(--ink-muted);">@u.Email</div>
+                                    </td>
+                                    <td>
+                                        <span class="status-pill @(u.PrimaryRole == "SuperAdmin" ? "status-Paid" : u.PrimaryRole == "Admin" ? "status-Processing" : "")">
+                                            @u.PrimaryRole
+                                        </span>
+                                    </td>
+                                    <td>@u.OrderCount</td>
+                                    <td>
+                                        <form method="post" asp-page-handler="AssignRole" style="display:flex;gap:6px;align-items:center;">
+                                            <input type="hidden" name="userId" value="@u.Id" />
+                                            <select name="roleName" class="select-control" style="padding:6px 8px;font-size:12px;width:auto;">
+                                                @foreach (var r in Model.AvailableRoles)
+                                                {
+                                                    <option value="@r" selected="@(u.PrimaryRole == r)">@r</option>
+                                                }
+                                            </select>
+                                            <button type="submit" class="btn btn-outline btn-sm">Save</button>
+                                        </form>
+                                    </td>
+                                    <td>
+                                        <form method="post" asp-page-handler="DeleteUser" onsubmit="return confirm('Delete user @u.Email?');">
+                                            <input type="hidden" name="userId" value="@u.Id" />
+                                            <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3 style="margin-bottom:14px;">Create Staff / Client User</h3>
+                <form method="post" asp-page-handler="CreateUser">
+                    <div class="field">
+                        <label asp-for="NewUser.FullName">Full Name</label>
+                        <input asp-for="NewUser.FullName" class="input-control" placeholder="Amara Okafor" />
+                        <span asp-validation-for="NewUser.FullName" class="text-danger"></span>
+                    </div>
+                    <div class="field">
+                        <label asp-for="NewUser.Email">Email</label>
+                        <input asp-for="NewUser.Email" class="input-control" placeholder="amara@atelierverve.com" />
+                        <span asp-validation-for="NewUser.Email" class="text-danger"></span>
+                    </div>
+                    <div class="field">
+                        <label asp-for="NewUser.Password">Initial Password</label>
+                        <input asp-for="NewUser.Password" type="password" class="input-control" />
+                        <span asp-validation-for="NewUser.Password" class="text-danger"></span>
+                    </div>
+                    <div class="field">
+                        <label asp-for="NewUser.Role">Role</label>
+                        <select asp-for="NewUser.Role" class="select-control">
+                            @foreach (var r in Model.AvailableRoles)
+                            {
+                                <option value="@r">@r</option>
+                            }
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-full">Create Account</button>
+                </form>
+            </div>
+        </div>
+    }
+
+    @if (Model.CanManagePermissions)
+    {
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px;">
+            <div>
+                <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin:0;">Role Permission Matrix</h2>
+                <p style="margin:4px 0 0;color:var(--ink-muted);font-size:13.5px;">Configure exact capabilities for every role. SuperAdmin retains full unrestricted access.</p>
+            </div>
+            <form method="post" asp-page-handler="ResetPermissions">
+                <button type="submit" class="btn btn-outline btn-sm">Restore Defaults</button>
+            </form>
+        </div>
+
+        <form method="post" asp-page-handler="SavePermissions">
+            <div style="overflow-x:auto;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Permission</th>
+                            @foreach (var role in Model.AvailableRoles)
+                            {
+                                <th style="text-align:center;">@role</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var perm in AppPermissions.All)
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@perm.Label</strong>
+                                    <div style="font-size:12px;color:var(--ink-muted);">@perm.Description</div>
+                                </td>
+                                @foreach (var role in Model.AvailableRoles)
+                                {
+                                    var key = $"{role}|{perm.Key}";
+                                    var isChecked = Model.PermissionMatrix.TryGetValue(key, out var val) && val;
+                                    <td style="text-align:center;">
+                                        @if (role == "SuperAdmin")
+                                        {
+                                            <input type="checkbox" checked disabled title="SuperAdmin always has all permissions" />
+                                        }
+                                        else
+                                        {
+                                            <input type="checkbox" name="granted" value="@key" checked="@isChecked" style="width:17px;height:17px;cursor:pointer;" />
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="margin-top:18px;display:flex;justify-content:flex-end;">
+                <button type="submit" class="btn btn-primary">Save Role Permissions</button>
+            </div>
+        </form>
+    }
+</div>

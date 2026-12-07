@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F5F2EC"/>
+      <stop offset="100%" stop-color="#EAE4D9"/>
+    </linearGradient>
+    <linearGradient id="leather" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#48352D"/>
+      <stop offset="100%" stop-color="#2B1E19"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="800" fill="url(#bg)"/>
+  <ellipse cx="300" cy="630" rx="135" ry="16" fill="#D5CEC2" opacity="0.6"/>
+  <!-- Cropped Aviator Body -->
+  <path d="M225 185 L265 168 L335 168 L375 185 L455 245 L472 475 L425 480 L400 285 L396 540 L204 540 L200 285 L175 480 L128 475 L145 245 Z" fill="url(#leather)" stroke="#1E1410" stroke-width="2"/>
+  <!-- Shearling Collar -->
+  <path d="M242 162 Q300 185 358 162 L372 208 Q300 232 228 208 Z" fill="#C9B9A6" stroke="#8C7B68" stroke-width="1.5"/>
+  <!-- Center Zip & Pockets -->
+  <line x1="300" y1="218" x2="300" y2="540" stroke="#9A938C" stroke-width="2.5"/>
+  <path d="M228 410 L272 410 L268 468 L224 468 Z" fill="#32231D" stroke="#1E1410" stroke-width="1.5"/>
+  <path d="M328 410 L372 410 L376 468 L332 468 Z" fill="#32231D" stroke="#1E1410" stroke-width="1.5"/>
+  <!-- Ribbed Hem -->
+  <rect x="204" y="514" width="192" height="26" fill="#241915"/>
+</svg>

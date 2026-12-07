@@ -1,0 +1,116 @@
+@page "/Admin/Products/Form/{id:int?}"
+@model AtelierVerve.Pages.Admin.ProductFormModel
+@{
+    var isEdit = Model.Input.Id > 0;
+    ViewData["Title"] = isEdit ? "Edit Product" : "New Product";
+}
+
+<div class="container" style="max-width:860px;padding-bottom:80px;">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;">
+        <div>
+            <span class="eyebrow" style="color:var(--terracotta);">Catalog Studio</span>
+            <h1>@(isEdit ? "Edit Product" : "Create Product")</h1>
+        </div>
+        <a asp-page="/Admin/Products" class="btn btn-outline btn-sm">&larr; Back to Catalog</a>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="panel">
+        <input type="hidden" asp-for="Input.Id" />
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.Name"></label>
+                <input asp-for="Input.Name" class="input-control" />
+                <span asp-validation-for="Input.Name" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Slug"></label>
+                <input asp-for="Input.Slug" class="input-control" placeholder="auto-generated if blank" />
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.Sku"></label>
+                <input asp-for="Input.Sku" class="input-control" placeholder="AV-OUT-015" />
+                <span asp-validation-for="Input.Sku" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.CategoryId"></label>
+                <select asp-for="Input.CategoryId" asp-items="Model.CategoryOptions" class="select-control"></select>
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.Price"></label>
+                <input asp-for="Input.Price" class="input-control" step="0.01" />
+                <span asp-validation-for="Input.Price" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.CompareAtPrice"></label>
+                <input asp-for="Input.CompareAtPrice" class="input-control" step="0.01" />
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.StockQuantity"></label>
+                <input asp-for="Input.StockQuantity" class="input-control" />
+            </div>
+            <div class="field">
+                <label asp-for="Input.AvailableSizes"></label>
+                <input asp-for="Input.AvailableSizes" class="input-control" />
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.ColorName"></label>
+                <input asp-for="Input.ColorName" class="input-control" />
+            </div>
+            <div class="field">
+                <label asp-for="Input.ColorHex"></label>
+                <input asp-for="Input.ColorHex" class="input-control" />
+            </div>
+        </div>
+
+        <div class="field">
+            <label asp-for="Input.Material"></label>
+            <input asp-for="Input.Material" class="input-control" />
+        </div>
+
+        <div class="field">
+            <label asp-for="Input.ShortDescription"></label>
+            <input asp-for="Input.ShortDescription" class="input-control" />
+        </div>
+
+        <div class="field">
+            <label asp-for="Input.Description"></label>
+            <textarea asp-for="Input.Description" rows="4" class="input-control"></textarea>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.ImageUrl"></label>
+                <input asp-for="Input.ImageUrl" class="input-control" />
+            </div>
+            <div class="field">
+                <label asp-for="ImageUpload">Or Upload New Image</label>
+                <input asp-for="ImageUpload" type="file" accept=".jpg,.jpeg,.png,.webp,.svg" class="input-control" />
+            </div>
+        </div>
+
+        <div style="display:flex;gap:24px;margin:12px 0 24px;">
+            <label style="display:flex;align-items:center;gap:8px;font-size:14px;">
+                <input asp-for="Input.IsFeatured" /> Feature on Homepage
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:14px;">
+                <input asp-for="Input.IsActive" /> Published in Storefront
+            </label>
+        </div>
+
+        <button type="submit" class="btn btn-primary">@(isEdit ? "Save Changes" : "Create Product")</button>
+    </form>
+</div>

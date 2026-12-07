@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F5F2EC"/>
+      <stop offset="100%" stop-color="#EAE4D9"/>
+    </linearGradient>
+    <linearGradient id="cognac" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A66441"/>
+      <stop offset="100%" stop-color="#764126"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="800" fill="url(#bg)"/>
+  <ellipse cx="300" cy="660" rx="145" ry="18" fill="#D5CEC2" opacity="0.65"/>
+  <!-- Tote Handles -->
+  <path d="M235 310 C235 165, 365 165, 365 310" fill="none" stroke="#6E3B21" stroke-width="14" stroke-linecap="round"/>
+  <path d="M242 310 C242 180, 358 180, 358 310" fill="none" stroke="#8F5333" stroke-width="10" stroke-linecap="round"/>
+  <!-- Structured Tote Body -->
+  <path d="M168 300 L432 300 L414 630 Q412 646 396 646 L204 646 Q188 646 186 630 Z" fill="url(#cognac)" stroke="#542C18" stroke-width="2"/>
+  <!-- Side Gusset Accent -->
+  <path d="M168 300 L186 630 L214 646 L202 300 Z" fill="#6D3A20" opacity="0.45"/>
+  <!-- Minimalist Foil Stamp -->
+  <rect x="255" y="340" width="90" height="2" fill="#D9C3A3" opacity="0.7"/>
+</svg>
