@@ -52,6 +52,12 @@ public class Order
     [Column(TypeName = "decimal(10,2)")]
     public decimal Subtotal { get; set; }
 
+    [MaxLength(40)]
+    public string? DiscountCode { get; set; }
+
+    [Column(TypeName = "decimal(10,2)")]
+    public decimal DiscountAmount { get; set; }
+
     [Column(TypeName = "decimal(10,2)")]
     public decimal ShippingCost { get; set; }
 
@@ -69,6 +75,15 @@ public class Order
 
     [MaxLength(160)]
     public string? PaymentReference { get; set; }
+
+    [MaxLength(80)]
+    public string? CarrierName { get; set; }
+
+    [MaxLength(120)]
+    public string? TrackingNumber { get; set; }
+
+    public DateTime? ShippedAt { get; set; }
+    public DateTime? DeliveredAt { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

@@ -1,0 +1,54 @@
+@page "/Account/ExternalLogin"
+@model AtelierVerve.Pages.Account.ExternalLoginModel
+@{
+    ViewData["Title"] = $"Continue with {Model.Provider}";
+}
+
+<div class="auth-wrap" style="max-width:520px;">
+    <div class="panel">
+        <span class="eyebrow" style="color:var(--terracotta);">@Model.Provider OAuth Sign-In</span>
+        <h1 style="font-family:var(--serif);font-size:32px;font-weight:400;margin:0 0 10px;">Continue with @Model.Provider</h1>
+        <p style="font-size:13px;color:var(--ink-muted);margin:0 0 18px;">
+            Available for <strong>Customers</strong>, <strong>Sales Agents</strong>, and <strong>Business Vendors</strong>.
+            Administrator accounts are blocked from social login for security.
+        </p>
+
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+        <div class="alert" style="background:var(--surface);font-size:12.5px;">
+            <strong>Local OAuth Sandbox Mode:</strong> Add live <code>Authentication:@Model.Provider:ClientId</code> &amp; <code>ClientSecret</code> in <code>appsettings.json</code> when deploying.
+            Test the full @Model.Provider onboarding pipeline right here below:
+        </div>
+
+        <form method="post" asp-page-handler="Sandbox">
+            <input type="hidden" asp-for="Provider" />
+
+            <div class="field">
+                <label asp-for="Input.Role">Select Account Tier</label>
+                <select asp-for="Input.Role" class="select-control">
+                    <option value="Customer">Customer / Shopper (Low Friction)</option>
+                    <option value="Agent">Sales Agent — JForce (Medium Verification)</option>
+                    <option value="Vendor">Business / Industry Vendor (Strict KYB)</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label asp-for="Input.FullName">@Model.Provider Account Name</label>
+                <input asp-for="Input.FullName" class="input-control" />
+                <span asp-validation-for="Input.FullName" class="text-danger"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="Input.Email">@Model.Provider Email</label>
+                <input asp-for="Input.Email" class="input-control" />
+                <span asp-validation-for="Input.Email" class="text-danger"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">Authorize with @Model.Provider &rarr;</button>
+        </form>
+
+        <p style="margin-top:16px;text-align:center;font-size:13px;">
+            <a asp-page="/Account/Login" style="text-decoration:underline;">&larr; Back to Standard Sign In</a>
+        </p>
+    </div>
+</div>

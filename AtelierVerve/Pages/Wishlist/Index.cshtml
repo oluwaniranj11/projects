@@ -1,0 +1,36 @@
+@page "/Wishlist"
+@model AtelierVerve.Pages.Wishlist.IndexModel
+@{
+    ViewData["Title"] = "Saved Pieces";
+}
+
+<div class="container" style="padding-bottom:80px;">
+    <div class="page-header">
+        <span class="eyebrow" style="color:var(--terracotta);">Curated Favorites</span>
+        <h1>Saved Wishlist (@Model.SavedProducts.Count)</h1>
+    </div>
+
+    @if (Model.SavedProducts.Count == 0)
+    {
+        <div class="panel" style="text-align:center;padding:56px 24px;">
+            <h3>Your wishlist is empty</h3>
+            <p style="color:var(--ink-muted);margin-bottom:20px;">Save your favorite coats, knitwear, and leather pieces for quick ordering later.</p>
+            <a asp-page="/Shop/Index" class="btn btn-primary btn-sm">Explore Collection</a>
+        </div>
+    }
+    else
+    {
+        <div class="product-grid">
+            @foreach (var product in Model.SavedProducts)
+            {
+                <div>
+                    <partial name="_ProductCard" model="product" />
+                    <form method="post" asp-page-handler="Remove" style="margin-top:8px;">
+                        <input type="hidden" name="productId" value="@product.Id" />
+                        <button type="submit" class="btn btn-outline btn-sm btn-full">Remove from Wishlist</button>
+                    </form>
+                </div>
+            }
+        </div>
+    }
+</div>

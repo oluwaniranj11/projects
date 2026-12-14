@@ -11,16 +11,23 @@ public class ConfirmationModel : PageModel
 {
     private readonly ApplicationDbContext _db;
     private readonly PaymentService _payments;
+    private readonly EmailService _emails;
+    private readonly MarginIntelligenceService _margins;
+    private readonly VendorEscrowService _escrow;
     private readonly CartService _cart;
 
-    public ConfirmationModel(ApplicationDbContext db, PaymentService payments, CartService cart)
+    public ConfirmationModel(ApplicationDbContext db, PaymentService payments, EmailService emails, MarginIntelligenceService margins, VendorEscrowService escrow, CartService cart)
     {
         _db = db;
         _payments = payments;
+        _emails = emails;
+        _margins = margins;
+        _escrow = escrow;
         _cart = cart;
     }
 
     public Order Order { get; set; } = default!;
+    public InstallmentPlan? LayawayPlan { get; set; }
 
     public async Task<IActionResult> OnGetAsync(string orderNumber, string? provider = null, string? session_id = null, string? reference = null)
     {
@@ -31,7 +38,8 @@ public class ConfirmationModel : PageModel
         if (order is null)
             return NotFound();
 
-        // Handle return from external Stripe/Paystack Checkout if still unpaid
+        LayawayPlan = await _db.InstallmentPlans.FirstOrDefaultAsync(p => p.OrderId == order.Id);
+
         if (order.PaymentStatus == PaymentStatus.Unpaid && !string.IsNullOrWhiteSpace(provider))
         {
             var token = session_id ?? reference ?? order.PaymentReference ?? string.Empty;
@@ -44,12 +52,27 @@ public class ConfirmationModel : PageModel
 
                 foreach (var line in order.Items)
                 {
-                    var prod = await _db.Products.FindAsync(line.ProductId);
+                    var prod = await _db.Products.Include(p => p.Variants).FirstOrDefaultAsync(p => p.Id == line.ProductId);
                     if (prod is not null)
-                        prod.StockQuantity = Math.Max(0, prod.StockQuantity - line.Quantity);
+                    {
+                        var variant = prod.Variants.FirstOrDefault(v => v.Size.Equals(line.SelectedSize, StringComparison.OrdinalIgnoreCase));
+                        if (variant is not null)
+                        {
+                            variant.StockQuantity = Math.Max(0, variant.StockQuantity - line.Quantity);
+                            variant.Version++;
+                            prod.SyncTotalStock();
+                        }
+                        else
+                        {
+                            prod.StockQuantity = Math.Max(0, prod.StockQuantity - line.Quantity);
+                        }
+                    }
                 }
 
                 await _db.SaveChangesAsync();
+                await _margins.RecordOrderMarginsAsync(order);
+                await _escrow.CreateVendorSubOrdersAsync(order);
+                await _emails.SendOrderConfirmationAsync(order);
                 await _cart.ClearCartAsync();
             }
         }

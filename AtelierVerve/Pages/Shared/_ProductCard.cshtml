@@ -16,6 +16,10 @@
             <span class="badge-tag">Featured</span>
         }
 
+        <button type="button" class="wishlist-btn" data-wishlist-toggle="@Model.Id" title="Save to Wishlist" aria-label="Save @Model.Name to wishlist">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        </button>
+
         @if (Model.StockQuantity > 0)
         {
             <div class="quick-add-bar">
@@ -24,7 +28,8 @@
                     <select class="quick-size-select" aria-label="Select size for @Model.Name">
                         @foreach (var s in sizes)
                         {
-                            <option value="@s">@s</option>
+                            var stk = Model.GetStockForSize(s);
+                            <option value="@s" disabled="@(stk <= 0)">@s @(stk <= 0 ? "(Out)" : "")</option>
                         }
                     </select>
                 }

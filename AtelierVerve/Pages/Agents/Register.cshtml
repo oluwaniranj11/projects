@@ -1,0 +1,90 @@
+@page "/Agents/Register"
+@model AtelierVerve.Pages.Agents.RegisterModel
+@{
+    ViewData["Title"] = "AtelierVerve Sales Agents (JForce-Style)";
+}
+
+<div class="container" style="max-width:820px;padding-bottom:80px;">
+    <div class="page-header">
+        <span class="eyebrow" style="color:var(--terracotta);">Zero Inventory Required &middot; Earn 5% Per Sale</span>
+        <h1>Join AtelierVerve Sales Agents</h1>
+        <p style="color:var(--ink-muted);margin:8px 0 0;">
+            Sell verified products to your network or place assisted orders on behalf of clients—without owning stock or managing warehouses.
+            (Own a brand or factory? <a asp-page="/Vendor/Register" style="text-decoration:underline;font-weight:600;">Register in the Business Seller Center &rarr;</a>)
+        </p>
+    </div>
+
+    <div class="timeline-steps" style="margin-bottom:24px;">
+        <div class="timeline-step done"><span>1</span><strong>Agent Signup</strong></div>
+        <div class="timeline-step"><span>2</span><strong>2FA Security</strong></div>
+        <div class="timeline-step"><span>3</span><strong>ID Check</strong></div>
+        <div class="timeline-step"><span>4</span><strong>Start Earning</strong></div>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="panel">
+        <partial name="_SocialAuthButtons" model='"Agent"' />
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+        <h3>1. Agent Profile</h3>
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.FullName"></label>
+                <input asp-for="Input.FullName" class="input-control" />
+                <span asp-validation-for="Input.FullName" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Email"></label>
+                <input asp-for="Input.Email" class="input-control" />
+                <span asp-validation-for="Input.Email" class="text-danger"></span>
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.Password"></label>
+                <input asp-for="Input.Password" class="input-control" />
+                <span asp-validation-for="Input.Password" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.PhoneNumber"></label>
+                <input asp-for="Input.PhoneNumber" class="input-control" placeholder="+234 800 000 0000" />
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.City"></label>
+                <input asp-for="Input.City" class="input-control" />
+            </div>
+            <div class="field">
+                <label asp-for="Input.Country"></label>
+                <input asp-for="Input.Country" class="input-control" />
+            </div>
+        </div>
+
+        <h3 style="margin-top:24px;">2. Commission Payout &amp; Identity</h3>
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.BankName"></label>
+                <input asp-for="Input.BankName" class="input-control" />
+            </div>
+            <div class="field">
+                <label asp-for="Input.BankAccountName"></label>
+                <input asp-for="Input.BankAccountName" class="input-control" />
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.BankAccountLast4"></label>
+                <input asp-for="Input.BankAccountLast4" maxlength="4" class="input-control" placeholder="7742" />
+            </div>
+            <div class="field">
+                <label for="IdDocument">Govt ID (Optional now, required for payouts)</label>
+                <input id="IdDocument" name="IdDocument" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" class="input-control" />
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Create Agent Account &rarr;</button>
+    </form>
+</div>

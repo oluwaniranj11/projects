@@ -5,9 +5,15 @@
 }
 
 <div class="container" style="padding-bottom:80px;">
-    <div class="page-header">
-        <span class="eyebrow" style="color:var(--terracotta);">Client Account</span>
-        <h1>Order History</h1>
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;">
+        <div>
+            <span class="eyebrow" style="color:var(--terracotta);">Client Account</span>
+            <h1>Order History</h1>
+        </div>
+        <div style="display:flex;gap:10px;">
+            <a asp-page="/Account/Profile" class="btn btn-outline btn-sm">Saved Address</a>
+            <a asp-page="/Orders/Track" class="btn btn-outline btn-sm">Order Tracker</a>
+        </div>
     </div>
 
     @if (Model.Orders.Count == 0)

@@ -16,17 +16,10 @@ public static class DbInitializer
 
         await db.Database.EnsureCreatedAsync();
 
-        // Ensure RolePermissions table exists even if atelier.db was created earlier
-        await db.Database.ExecuteSqlRawAsync("""
-            CREATE TABLE IF NOT EXISTS "RolePermissions" (
-                "Id" INTEGER NOT NULL CONSTRAINT "PK_RolePermissions" PRIMARY KEY AUTOINCREMENT,
-                "RoleName" TEXT NOT NULL,
-                "PermissionKey" TEXT NOT NULL,
-                "IsGranted" INTEGER NOT NULL
-            );
-            CREATE UNIQUE INDEX IF NOT EXISTS "IX_RolePermissions_RoleName_PermissionKey"
-                ON "RolePermissions" ("RoleName", "PermissionKey");
-            """);
+        if (db.Database.IsSqlite())
+        {
+            await EnsureSqliteSchemaUpgradedAsync(db);
+        }
 
         // Seed Roles
         foreach (var role in AppPermissions.AllRoles)
@@ -134,8 +127,16 @@ public static class DbInitializer
             await userManager.AddToRoleAsync(customer, "Customer");
         }
 
-        if (await db.Categories.AnyAsync())
-            return;
+        if (!await db.Categories.AnyAsync())
+        {
+            await SeedInitialCatalogAndOrdersAsync(db, customer);
+        }
+
+        await EnsureProductVariantsAndDiscountsAsync(db, userManager);
+    }
+
+    private static async Task SeedInitialCatalogAndOrdersAsync(ApplicationDbContext db, ApplicationUser customer)
+    {
 
         var outerwear = new Category { Name = "Outerwear", Slug = "outerwear", Description = "Architectural coats, wool overcoats, and weatherproof shells.", DisplayOrder = 1 };
         var knitwear = new Category { Name = "Knitwear & Tops", Slug = "knitwear-tops", Description = "Merino, cashmere, and heavyweight organic jersey.", DisplayOrder = 2 };
@@ -438,5 +439,616 @@ public static class DbInitializer
 
         db.Orders.AddRange(order1, order2);
         await db.SaveChangesAsync();
+    }
+
+    private static async Task EnsureProductVariantsAndDiscountsAsync(ApplicationDbContext db, UserManager<ApplicationUser> userManager)
+    {
+        var productsWithoutVariants = await db.Products
+            .Include(p => p.Variants)
+            .Where(p => !p.Variants.Any())
+            .ToListAsync();
+
+        if (productsWithoutVariants.Count > 0)
+        {
+            foreach (var p in productsWithoutVariants)
+            {
+                var sizes = p.AvailableSizes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (sizes.Length == 0) sizes = new[] { "One Size" };
+
+                var total = Math.Max(sizes.Length * 2, p.StockQuantity);
+                var baseQty = total / sizes.Length;
+                var rem = total % sizes.Length;
+
+                for (var i = 0; i < sizes.Length; i++)
+                {
+                    var qty = baseQty + (i < rem ? 1 : 0);
+                    p.Variants.Add(new ProductVariant
+                    {
+                        Size = sizes[i],
+                        Sku = $"{p.Sku}-{sizes[i].Replace(" ", "").ToUpperInvariant()}",
+                        StockQuantity = qty
+                    });
+                }
+                p.StockQuantity = p.Variants.Sum(v => v.StockQuantity);
+            }
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.DiscountCodes.AnyAsync())
+        {
+            db.DiscountCodes.AddRange(
+                new DiscountCode
+                {
+                    Code = "ATELIER10",
+                    Description = "10% off Autumn / Winter pieces over $150",
+                    Type = DiscountType.Percentage,
+                    Value = 10m,
+                    MinOrderAmount = 150m,
+                    IsActive = true
+                },
+                new DiscountCode
+                {
+                    Code = "FREESHIP",
+                    Description = "Complimentary express shipping on any order",
+                    Type = DiscountType.FreeShipping,
+                    Value = 0m,
+                    MinOrderAmount = 0m,
+                    IsActive = true
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+
+        // Populate CostPrice on existing products if 0
+        var productsNeedingCost = await db.Products.Where(p => p.CostPrice <= 0).ToListAsync();
+        if (productsNeedingCost.Count > 0)
+        {
+            foreach (var p in productsNeedingCost)
+            {
+                // Realistic wholesale/COGS ratio varying between ~46% and ~62% of retail price
+                var ratio = (p.Id % 3) switch
+                {
+                    0 => 0.48m,
+                    1 => 0.54m,
+                    _ => 0.62m
+                };
+                p.CostPrice = Math.Round(p.Price * ratio, 2);
+                if (p.PackagingCost <= 0) p.PackagingCost = 4.00m;
+                if (p.PaymentFeePercent <= 0) p.PaymentFeePercent = 2.90m;
+                if (p.TargetMinMarginPercent <= 0) p.TargetMinMarginPercent = 20.00m;
+                if (p.AverageRating <= 0) p.AverageRating = 4.80m;
+            }
+            await db.SaveChangesAsync();
+        }
+
+        // Backfill MarginLedgerEntries for existing paid orders if empty
+        if (!await db.MarginLedgerEntries.AnyAsync())
+        {
+            var marginSvc = new AtelierVerve.Services.MarginIntelligenceService(db);
+            var paidOrders = await db.Orders
+                .Include(o => o.Items)
+                .Where(o => o.PaymentStatus == PaymentStatus.Paid)
+                .ToListAsync();
+            foreach (var ord in paidOrders)
+            {
+                await marginSvc.RecordOrderMarginsAsync(ord);
+            }
+        }
+
+        // Seed Sample Verified Vendor ("Vance & Co. Knitwear")
+        var vendorEmail = "vendor@atelierverve.com";
+        var vendorUser = await userManager.FindByEmailAsync(vendorEmail);
+        if (vendorUser is null)
+        {
+            vendorUser = new ApplicationUser
+            {
+                UserName = vendorEmail,
+                Email = vendorEmail,
+                FullName = "Marcus Vance",
+                EmailConfirmed = true,
+                PhoneNumber = "+44 20 7946 0192",
+                Country = "United Kingdom"
+            };
+            var vRes = await userManager.CreateAsync(vendorUser, "Vendor123!");
+            if (vRes.Succeeded)
+            {
+                await userManager.AddToRoleAsync(vendorUser, "Vendor");
+            }
+        }
+        else if (!await userManager.IsInRoleAsync(vendorUser, "Vendor"))
+        {
+            await userManager.AddToRoleAsync(vendorUser, "Vendor");
+        }
+
+        var vendorProfile = await db.VendorProfiles.FirstOrDefaultAsync(v => v.UserId == vendorUser.Id);
+        if (vendorProfile is null)
+        {
+            vendorProfile = new VendorProfile
+            {
+                UserId = vendorUser.Id,
+                BusinessName = "Vance & Co. Knitwear",
+                Slug = "vance-co-knitwear",
+                VendorType = VendorType.Manufacturer,
+                RegistrationNumber = "UK-CO-0948124",
+                TaxId = "GB-884120911",
+                ContactPhone = "+44 20 7946 0192",
+                WarehouseCity = "London",
+                WarehouseCountry = "United Kingdom",
+                BankName = "Monzo Business UK",
+                BankAccountName = "Vance & Co. Knitwear Ltd",
+                BankAccountLast4 = "4821",
+                CommissionRatePercent = 8.00m,
+                Status = VendorVerificationStatus.Approved,
+                ReviewedByEmail = "system@atelierverve.com",
+                ReviewedAt = DateTime.UtcNow,
+                ReviewNotes = "Verified heritage knitwear manufacturer."
+            };
+            db.VendorProfiles.Add(vendorProfile);
+            await db.SaveChangesAsync();
+        }
+
+        // Attach Ribbed Cashmere Crewneck Knit & Leather Tote to sample vendor if unowned
+        var vendorSkus = new[] { "AV-KNT-004", "AV-ACC-011" };
+        var vendorProds = await db.Products.Where(p => vendorSkus.Contains(p.Sku) && p.VendorId == null).ToListAsync();
+        if (vendorProds.Count > 0)
+        {
+            foreach (var vp in vendorProds)
+            {
+                vp.VendorId = vendorProfile.Id;
+                vp.PlatformCommissionPercent = vendorProfile.CommissionRatePercent;
+            }
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.VendorOrders.AnyAsync())
+        {
+            var escrowSvc = new AtelierVerve.Services.VendorEscrowService(db);
+            var paidOrders = await db.Orders
+                .Include(o => o.Items)
+                .Where(o => o.PaymentStatus == PaymentStatus.Paid)
+                .ToListAsync();
+            foreach (var ord in paidOrders)
+            {
+                await escrowSvc.CreateVendorSubOrdersAsync(ord);
+            }
+        }
+
+        // Seed B2B Wholesale Bulk Tiers on key items
+        if (!await db.ProductBulkTiers.AnyAsync())
+        {
+            var poplin = await db.Products.FirstOrDefaultAsync(p => p.Sku == "AV-KNT-005");
+            var cashmere = await db.Products.FirstOrDefaultAsync(p => p.Sku == "AV-KNT-004");
+            var tote = await db.Products.FirstOrDefaultAsync(p => p.Sku == "AV-ACC-011");
+
+            if (poplin is not null)
+            {
+                db.ProductBulkTiers.AddRange(
+                    new ProductBulkTier { ProductId = poplin.Id, MinQuantity = 5, UnitPrice = 140m },
+                    new ProductBulkTier { ProductId = poplin.Id, MinQuantity = 15, UnitPrice = 120m }
+                );
+            }
+            if (cashmere is not null)
+            {
+                db.ProductBulkTiers.AddRange(
+                    new ProductBulkTier { ProductId = cashmere.Id, MinQuantity = 4, UnitPrice = 235m },
+                    new ProductBulkTier { ProductId = cashmere.Id, MinQuantity = 10, UnitPrice = 215m }
+                );
+            }
+            if (tote is not null)
+            {
+                db.ProductBulkTiers.AddRange(
+                    new ProductBulkTier { ProductId = tote.Id, MinQuantity = 3, UnitPrice = 305m },
+                    new ProductBulkTier { ProductId = tote.Id, MinQuantity = 10, UnitPrice = 275m }
+                );
+            }
+            await db.SaveChangesAsync();
+        }
+
+        // Seed Sample Verified Buyer Feedback
+        if (!await db.ProductFeedbacks.AnyAsync())
+        {
+            var overcoat = await db.Products.FirstOrDefaultAsync(p => p.Sku == "AV-OUT-001");
+            if (overcoat is not null)
+            {
+                db.ProductFeedbacks.Add(new ProductFeedback
+                {
+                    ProductId = overcoat.Id,
+                    AuthorName = "Claire Laurent",
+                    Rating = 5,
+                    Comment = "Impeccable 680gsm wool drape and hand-finished seams. Worth every penny.",
+                    HasQualityIssue = false
+                });
+                overcoat.AverageRating = 5.0m;
+                overcoat.RatingCount = 1;
+                await db.SaveChangesAsync();
+            }
+        }
+
+        // Seed Sample JForce-style Sales Agent ("Amara Okafor" / AGT-JFORCE1)
+        var agentEmail = "agent@atelierverve.com";
+        var agentUser = await userManager.FindByEmailAsync(agentEmail);
+        if (agentUser is null)
+        {
+            agentUser = new ApplicationUser
+            {
+                UserName = agentEmail,
+                Email = agentEmail,
+                FullName = "Amara Okafor",
+                EmailConfirmed = true,
+                PhoneNumber = "+234 803 555 0199",
+                City = "Lagos",
+                Country = "Nigeria"
+            };
+            var aRes = await userManager.CreateAsync(agentUser, "Agent123!");
+            if (aRes.Succeeded)
+            {
+                await userManager.AddToRoleAsync(agentUser, "Agent");
+            }
+        }
+        else if (!await userManager.IsInRoleAsync(agentUser, "Agent"))
+        {
+            await userManager.AddToRoleAsync(agentUser, "Agent");
+        }
+
+        if (!await db.AgentProfiles.AnyAsync(a => a.UserId == agentUser.Id))
+        {
+            db.AgentProfiles.Add(new AgentProfile
+            {
+                UserId = agentUser.Id,
+                AgentCode = "AGT-JFORCE1",
+                FullName = agentUser.FullName,
+                PhoneNumber = agentUser.PhoneNumber ?? "+234 803 555 0199",
+                City = "Lagos",
+                Country = "Nigeria",
+                BankName = "GTBank",
+                BankAccountName = "Amara Okafor",
+                BankAccountLast4 = "7742",
+                CommissionRatePercent = 5.00m,
+                Status = AgentVerificationStatus.Approved,
+                TotalClicks = 18
+            });
+            await db.SaveChangesAsync();
+        }
+    }
+
+    private static async Task EnsureSqliteSchemaUpgradedAsync(ApplicationDbContext db)
+    {
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "RolePermissions" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_RolePermissions" PRIMARY KEY AUTOINCREMENT,
+                "RoleName" TEXT NOT NULL,
+                "PermissionKey" TEXT NOT NULL,
+                "IsGranted" INTEGER NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_RolePermissions_RoleName_PermissionKey"
+                ON "RolePermissions" ("RoleName", "PermissionKey");
+
+            CREATE TABLE IF NOT EXISTS "ProductVariants" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_ProductVariants" PRIMARY KEY AUTOINCREMENT,
+                "ProductId" INTEGER NOT NULL,
+                "Size" TEXT NOT NULL,
+                "Sku" TEXT NOT NULL,
+                "StockQuantity" INTEGER NOT NULL,
+                "Version" INTEGER NOT NULL DEFAULT 1,
+                CONSTRAINT "FK_ProductVariants_Products_ProductId" FOREIGN KEY ("ProductId") REFERENCES "Products" ("Id") ON DELETE CASCADE
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_ProductVariants_ProductId_Size"
+                ON "ProductVariants" ("ProductId", "Size");
+
+            CREATE TABLE IF NOT EXISTS "ProductImages" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_ProductImages" PRIMARY KEY AUTOINCREMENT,
+                "ProductId" INTEGER NOT NULL,
+                "ImageUrl" TEXT NOT NULL,
+                "AltText" TEXT NULL,
+                "SortOrder" INTEGER NOT NULL,
+                CONSTRAINT "FK_ProductImages_Products_ProductId" FOREIGN KEY ("ProductId") REFERENCES "Products" ("Id") ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS "DiscountCodes" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_DiscountCodes" PRIMARY KEY AUTOINCREMENT,
+                "Code" TEXT NOT NULL,
+                "Description" TEXT NOT NULL,
+                "Type" INTEGER NOT NULL,
+                "Value" TEXT NOT NULL,
+                "MinOrderAmount" TEXT NOT NULL,
+                "MaxUses" INTEGER NULL,
+                "TimesUsed" INTEGER NOT NULL,
+                "ExpiresAt" TEXT NULL,
+                "IsActive" INTEGER NOT NULL,
+                "CreatedAt" TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_DiscountCodes_Code" ON "DiscountCodes" ("Code");
+
+            CREATE TABLE IF NOT EXISTS "WishlistItems" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_WishlistItems" PRIMARY KEY AUTOINCREMENT,
+                "UserId" TEXT NOT NULL,
+                "ProductId" INTEGER NOT NULL,
+                "CreatedAt" TEXT NOT NULL,
+                CONSTRAINT "FK_WishlistItems_Products_ProductId" FOREIGN KEY ("ProductId") REFERENCES "Products" ("Id") ON DELETE CASCADE
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_WishlistItems_UserId_ProductId"
+                ON "WishlistItems" ("UserId", "ProductId");
+
+            CREATE TABLE IF NOT EXISTS "StockAlerts" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_StockAlerts" PRIMARY KEY AUTOINCREMENT,
+                "ProductId" INTEGER NOT NULL,
+                "Size" TEXT NOT NULL,
+                "Email" TEXT NOT NULL,
+                "IsNotified" INTEGER NOT NULL,
+                "CreatedAt" TEXT NOT NULL,
+                CONSTRAINT "FK_StockAlerts_Products_ProductId" FOREIGN KEY ("ProductId") REFERENCES "Products" ("Id") ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS "AdminAuditLogs" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_AdminAuditLogs" PRIMARY KEY AUTOINCREMENT,
+                "ActorEmail" TEXT NOT NULL,
+                "Action" TEXT NOT NULL,
+                "EntityType" TEXT NOT NULL,
+                "EntityId" TEXT NULL,
+                "Details" TEXT NOT NULL,
+                "CreatedAt" TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS "EmailOutbox" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_EmailOutbox" PRIMARY KEY AUTOINCREMENT,
+                "ToEmail" TEXT NOT NULL,
+                "Subject" TEXT NOT NULL,
+                "HtmlBody" TEXT NOT NULL,
+                "Status" TEXT NOT NULL,
+                "ErrorMessage" TEXT NULL,
+                "CreatedAt" TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS "MarginLedgerEntries" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_MarginLedgerEntries" PRIMARY KEY AUTOINCREMENT,
+                "OrderId" INTEGER NOT NULL,
+                "OrderNumber" TEXT NOT NULL,
+                "ProductId" INTEGER NOT NULL,
+                "ProductName" TEXT NOT NULL,
+                "Sku" TEXT NOT NULL,
+                "Quantity" INTEGER NOT NULL,
+                "GrossRevenue" TEXT NOT NULL,
+                "PromoDiscountLoss" TEXT NOT NULL,
+                "ShippingSubsidyLoss" TEXT NOT NULL,
+                "GatewayAndPlatformFees" TEXT NOT NULL,
+                "TotalUnitCost" TEXT NOT NULL,
+                "NetProfit" TEXT NOT NULL,
+                "TargetMinProfit" TEXT NOT NULL,
+                "LeakageAmount" TEXT NOT NULL,
+                "DecisionNote" TEXT NOT NULL,
+                "CreatedAt" TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS "VendorProfiles" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_VendorProfiles" PRIMARY KEY AUTOINCREMENT,
+                "UserId" TEXT NOT NULL,
+                "BusinessName" TEXT NOT NULL,
+                "Slug" TEXT NOT NULL,
+                "VendorType" INTEGER NOT NULL,
+                "RegistrationNumber" TEXT NOT NULL,
+                "TaxId" TEXT NULL,
+                "ContactPhone" TEXT NOT NULL,
+                "WarehouseCity" TEXT NOT NULL,
+                "WarehouseCountry" TEXT NOT NULL,
+                "BankName" TEXT NOT NULL,
+                "BankAccountName" TEXT NOT NULL,
+                "BankAccountLast4" TEXT NOT NULL,
+                "KybDocumentPath" TEXT NULL,
+                "KybDocumentOriginalName" TEXT NULL,
+                "CommissionRatePercent" TEXT NOT NULL,
+                "Status" INTEGER NOT NULL,
+                "ReviewNotes" TEXT NULL,
+                "ReviewedByEmail" TEXT NULL,
+                "ReviewedAt" TEXT NULL,
+                "CreatedAt" TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_VendorProfiles_UserId" ON "VendorProfiles" ("UserId");
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_VendorProfiles_Slug" ON "VendorProfiles" ("Slug");
+
+            CREATE TABLE IF NOT EXISTS "VendorOrders" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_VendorOrders" PRIMARY KEY AUTOINCREMENT,
+                "OrderId" INTEGER NOT NULL,
+                "OrderNumber" TEXT NOT NULL,
+                "VendorId" INTEGER NOT NULL,
+                "GrossAmount" TEXT NOT NULL,
+                "PlatformCommission" TEXT NOT NULL,
+                "NetVendorPayout" TEXT NOT NULL,
+                "FulfillmentStatus" INTEGER NOT NULL,
+                "EscrowStatus" INTEGER NOT NULL,
+                "CarrierName" TEXT NULL,
+                "TrackingNumber" TEXT NULL,
+                "DeliveredAt" TEXT NULL,
+                "ReleasedAt" TEXT NULL,
+                "CreatedAt" TEXT NOT NULL,
+                CONSTRAINT "FK_VendorOrders_VendorProfiles_VendorId" FOREIGN KEY ("VendorId") REFERENCES "VendorProfiles" ("Id") ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS "ProductBulkTiers" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_ProductBulkTiers" PRIMARY KEY AUTOINCREMENT,
+                "ProductId" INTEGER NOT NULL,
+                "MinQuantity" INTEGER NOT NULL,
+                "UnitPrice" TEXT NOT NULL,
+                CONSTRAINT "FK_ProductBulkTiers_Products_ProductId" FOREIGN KEY ("ProductId") REFERENCES "Products" ("Id") ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS "InstallmentPlans" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_InstallmentPlans" PRIMARY KEY AUTOINCREMENT,
+                "OrderId" INTEGER NOT NULL,
+                "OrderNumber" TEXT NOT NULL,
+                "UserId" TEXT NULL,
+                "TotalAmount" TEXT NOT NULL,
+                "AmountPaid" TEXT NOT NULL,
+                "TotalInstallments" INTEGER NOT NULL,
+                "InstallmentsPaid" INTEGER NOT NULL,
+                "Status" INTEGER NOT NULL,
+                "NextDueDate" TEXT NOT NULL,
+                "CreatedAt" TEXT NOT NULL,
+                CONSTRAINT "FK_InstallmentPlans_Orders_OrderId" FOREIGN KEY ("OrderId") REFERENCES "Orders" ("Id") ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS "InstallmentPayments" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_InstallmentPayments" PRIMARY KEY AUTOINCREMENT,
+                "InstallmentPlanId" INTEGER NOT NULL,
+                "InstallmentNumber" INTEGER NOT NULL,
+                "Amount" TEXT NOT NULL,
+                "PaymentProvider" TEXT NOT NULL,
+                "PaymentReference" TEXT NULL,
+                "PaidAt" TEXT NOT NULL,
+                CONSTRAINT "FK_InstallmentPayments_InstallmentPlans_InstallmentPlanId" FOREIGN KEY ("InstallmentPlanId") REFERENCES "InstallmentPlans" ("Id") ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS "ProductFeedbacks" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_ProductFeedbacks" PRIMARY KEY AUTOINCREMENT,
+                "ProductId" INTEGER NOT NULL,
+                "UserId" TEXT NULL,
+                "AuthorName" TEXT NOT NULL,
+                "Rating" INTEGER NOT NULL,
+                "Comment" TEXT NOT NULL,
+                "HasQualityIssue" INTEGER NOT NULL,
+                "CreatedAt" TEXT NOT NULL,
+                CONSTRAINT "FK_ProductFeedbacks_Products_ProductId" FOREIGN KEY ("ProductId") REFERENCES "Products" ("Id") ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS "AgentProfiles" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_AgentProfiles" PRIMARY KEY AUTOINCREMENT,
+                "UserId" TEXT NOT NULL,
+                "AgentCode" TEXT NOT NULL,
+                "FullName" TEXT NOT NULL,
+                "PhoneNumber" TEXT NOT NULL,
+                "City" TEXT NOT NULL,
+                "Country" TEXT NOT NULL,
+                "BankName" TEXT NOT NULL,
+                "BankAccountName" TEXT NOT NULL,
+                "BankAccountLast4" TEXT NOT NULL,
+                "IdDocumentPath" TEXT NULL,
+                "IdDocumentOriginalName" TEXT NULL,
+                "CommissionRatePercent" TEXT NOT NULL,
+                "Status" INTEGER NOT NULL,
+                "TotalClicks" INTEGER NOT NULL,
+                "CreatedAt" TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_AgentProfiles_UserId" ON "AgentProfiles" ("UserId");
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_AgentProfiles_AgentCode" ON "AgentProfiles" ("AgentCode");
+
+            CREATE TABLE IF NOT EXISTS "AgentCommissionOrders" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_AgentCommissionOrders" PRIMARY KEY AUTOINCREMENT,
+                "AgentId" INTEGER NOT NULL,
+                "OrderId" INTEGER NOT NULL,
+                "OrderNumber" TEXT NOT NULL,
+                "ClientName" TEXT NOT NULL,
+                "ClientEmail" TEXT NOT NULL,
+                "OrderTotal" TEXT NOT NULL,
+                "CommissionAmount" TEXT NOT NULL,
+                "Status" INTEGER NOT NULL,
+                "IsSafeMarginVerified" INTEGER NOT NULL,
+                "CreatedAt" TEXT NOT NULL,
+                CONSTRAINT "FK_AgentCommissionOrders_AgentProfiles_AgentId" FOREIGN KEY ("AgentId") REFERENCES "AgentProfiles" ("Id") ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS "SystemSettings" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_SystemSettings" PRIMARY KEY AUTOINCREMENT,
+                "Key" TEXT NOT NULL,
+                "Value" TEXT NOT NULL,
+                "UpdatedAt" TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_SystemSettings_Key" ON "SystemSettings" ("Key");
+            """);
+
+        // Add new columns on Orders table if upgrading from an older atelier.db
+        var existingCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var conn = db.Database.GetDbConnection();
+        if (conn.State != System.Data.ConnectionState.Open)
+            await conn.OpenAsync();
+        await using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "PRAGMA table_info('Orders');";
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                existingCols.Add(reader.GetString(1));
+            }
+        }
+
+        var alterStatements = new (string Col, string Sql)[]
+        {
+            ("DiscountCode", """ALTER TABLE "Orders" ADD COLUMN "DiscountCode" TEXT NULL;"""),
+            ("DiscountAmount", """ALTER TABLE "Orders" ADD COLUMN "DiscountAmount" TEXT NOT NULL DEFAULT '0';"""),
+            ("CarrierName", """ALTER TABLE "Orders" ADD COLUMN "CarrierName" TEXT NULL;"""),
+            ("TrackingNumber", """ALTER TABLE "Orders" ADD COLUMN "TrackingNumber" TEXT NULL;"""),
+            ("ShippedAt", """ALTER TABLE "Orders" ADD COLUMN "ShippedAt" TEXT NULL;"""),
+            ("DeliveredAt", """ALTER TABLE "Orders" ADD COLUMN "DeliveredAt" TEXT NULL;""")
+        };
+
+        foreach (var (col, sql) in alterStatements)
+        {
+            if (!existingCols.Contains(col))
+            {
+                await db.Database.ExecuteSqlRawAsync(sql);
+            }
+        }
+
+        // Add unit economics & quality columns on Products table if upgrading from older atelier.db
+        var existingProdCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var pCmd = conn.CreateCommand())
+        {
+            pCmd.CommandText = "PRAGMA table_info('Products');";
+            await using var pReader = await pCmd.ExecuteReaderAsync();
+            while (await pReader.ReadAsync())
+            {
+                existingProdCols.Add(pReader.GetString(1));
+            }
+        }
+
+        var prodAlters = new (string Col, string Sql)[]
+        {
+            ("CostPrice", """ALTER TABLE "Products" ADD COLUMN "CostPrice" TEXT NOT NULL DEFAULT '0';"""),
+            ("PackagingCost", """ALTER TABLE "Products" ADD COLUMN "PackagingCost" TEXT NOT NULL DEFAULT '4.00';"""),
+            ("PaymentFeePercent", """ALTER TABLE "Products" ADD COLUMN "PaymentFeePercent" TEXT NOT NULL DEFAULT '2.90';"""),
+            ("PlatformCommissionPercent", """ALTER TABLE "Products" ADD COLUMN "PlatformCommissionPercent" TEXT NOT NULL DEFAULT '0';"""),
+            ("TargetMinMarginPercent", """ALTER TABLE "Products" ADD COLUMN "TargetMinMarginPercent" TEXT NOT NULL DEFAULT '20.00';"""),
+            ("AverageRating", """ALTER TABLE "Products" ADD COLUMN "AverageRating" TEXT NOT NULL DEFAULT '4.80';"""),
+            ("RatingCount", """ALTER TABLE "Products" ADD COLUMN "RatingCount" INTEGER NOT NULL DEFAULT 0;"""),
+            ("UnitsSold", """ALTER TABLE "Products" ADD COLUMN "UnitsSold" INTEGER NOT NULL DEFAULT 0;"""),
+            ("ReturnCount", """ALTER TABLE "Products" ADD COLUMN "ReturnCount" INTEGER NOT NULL DEFAULT 0;"""),
+            ("DefectCount", """ALTER TABLE "Products" ADD COLUMN "DefectCount" INTEGER NOT NULL DEFAULT 0;"""),
+            ("VendorId", """ALTER TABLE "Products" ADD COLUMN "VendorId" INTEGER NULL;"""),
+            ("MinOrderQuantity", """ALTER TABLE "Products" ADD COLUMN "MinOrderQuantity" INTEGER NOT NULL DEFAULT 1;"""),
+            ("AllowInstallments", """ALTER TABLE "Products" ADD COLUMN "AllowInstallments" INTEGER NOT NULL DEFAULT 1;""")
+        };
+
+        foreach (var (col, sql) in prodAlters)
+        {
+            if (!existingProdCols.Contains(col))
+            {
+                await db.Database.ExecuteSqlRawAsync(sql);
+            }
+        }
+
+        // Add email OTP columns on AspNetUsers table if upgrading from older atelier.db
+        var existingUserCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var uCmd = conn.CreateCommand())
+        {
+            uCmd.CommandText = "PRAGMA table_info('AspNetUsers');";
+            await using var uReader = await uCmd.ExecuteReaderAsync();
+            while (await uReader.ReadAsync())
+            {
+                existingUserCols.Add(uReader.GetString(1));
+            }
+        }
+
+        var userAlters = new (string Col, string Sql)[]
+        {
+            ("EmailOtpCode", """ALTER TABLE "AspNetUsers" ADD COLUMN "EmailOtpCode" TEXT NULL;"""),
+            ("EmailOtpExpiresAt", """ALTER TABLE "AspNetUsers" ADD COLUMN "EmailOtpExpiresAt" TEXT NULL;"""),
+            ("EmailOtpAttempts", """ALTER TABLE "AspNetUsers" ADD COLUMN "EmailOtpAttempts" INTEGER NOT NULL DEFAULT 0;""")
+        };
+
+        foreach (var (col, sql) in userAlters)
+        {
+            if (!existingUserCols.Contains(col))
+            {
+                await db.Database.ExecuteSqlRawAsync(sql);
+            }
+        }
     }
 }

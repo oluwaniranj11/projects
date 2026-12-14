@@ -23,6 +23,9 @@ public record CartSummaryDto(
     List<CartItemViewDto> Items,
     int TotalItems,
     decimal Subtotal,
+    string? AppliedPromoCode,
+    string? PromoDescription,
+    decimal DiscountAmount,
     decimal ShippingCost,
     decimal TaxAmount,
     decimal Total,
@@ -32,6 +35,7 @@ public record CartSummaryDto(
 public class CartService
 {
     public const string CartCookieName = "atelier_cart_id";
+    public const string PromoCookieName = "atelier_promo";
     public const decimal FreeShippingThreshold = 250m;
     public const decimal StandardShipping = 15m;
     public const decimal TaxRate = 0.08m;
@@ -39,6 +43,8 @@ public class CartService
     private readonly ApplicationDbContext _db;
     private readonly IHttpContextAccessor _http;
     private string? _cachedCartKey;
+    private string? _cachedPromoCode;
+    private bool _promoCleared;
 
     public CartService(ApplicationDbContext db, IHttpContextAccessor http)
     {
@@ -87,6 +93,62 @@ public class CartService
         return _cachedCartKey;
     }
 
+    private string? GetActivePromoCode()
+    {
+        if (_promoCleared) return null;
+        if (!string.IsNullOrEmpty(_cachedPromoCode)) return _cachedPromoCode;
+        var ctx = _http.HttpContext;
+        if (ctx is not null && ctx.Request.Cookies.TryGetValue(PromoCookieName, out var code) && !string.IsNullOrWhiteSpace(code))
+        {
+            return code.Trim().ToUpperInvariant();
+        }
+        return null;
+    }
+
+    public async Task<(bool Ok, string Message, CartSummaryDto Cart)> ApplyPromoCodeAsync(string code)
+    {
+        var normalized = code?.Trim().ToUpperInvariant() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            await RemovePromoCodeAsync();
+            return (true, "Promo code cleared.", await GetCartAsync());
+        }
+
+        var discount = await _db.DiscountCodes.FirstOrDefaultAsync(d => d.Code == normalized && d.IsActive);
+        if (discount is null)
+            return (false, $"Promo code '{normalized}' is invalid or inactive.", await GetCartAsync());
+
+        if (discount.ExpiresAt.HasValue && discount.ExpiresAt.Value < DateTime.UtcNow)
+            return (false, $"Promo code '{normalized}' has expired.", await GetCartAsync());
+
+        if (discount.MaxUses.HasValue && discount.TimesUsed >= discount.MaxUses.Value)
+            return (false, $"Promo code '{normalized}' has reached its redemption limit.", await GetCartAsync());
+
+        var currentCart = await GetCartAsync();
+        if (currentCart.Subtotal < discount.MinOrderAmount)
+            return (false, $"Minimum subtotal of ${discount.MinOrderAmount:N2} required for {normalized}.", currentCart);
+
+        _cachedPromoCode = normalized;
+        _promoCleared = false;
+        _http.HttpContext?.Response.Cookies.Append(PromoCookieName, normalized, new CookieOptions
+        {
+            HttpOnly = true,
+            IsEssential = true,
+            SameSite = SameSiteMode.Lax,
+            Expires = DateTimeOffset.UtcNow.AddDays(7)
+        });
+
+        return (true, $"Applied {normalized}: {discount.Description}", await GetCartAsync());
+    }
+
+    public Task RemovePromoCodeAsync()
+    {
+        _cachedPromoCode = null;
+        _promoCleared = true;
+        _http.HttpContext?.Response.Cookies.Delete(PromoCookieName);
+        return Task.CompletedTask;
+    }
+
     public async Task MergeGuestCartAsync(string userId)
     {
         var ctx = _http.HttpContext;
@@ -130,47 +192,100 @@ public class CartService
         var key = ResolveCartKey(createGuestCookieIfMissing: false);
         if (string.IsNullOrEmpty(key))
         {
-            return new CartSummaryDto(new(), 0, 0m, 0m, 0m, 0m, FreeShippingThreshold);
+            return new CartSummaryDto(new(), 0, 0m, null, null, 0m, 0m, 0m, 0m, FreeShippingThreshold);
         }
 
         var rawItems = await _db.CartItems
             .Include(c => c.Product)
+            .ThenInclude(p => p!.Variants)
+            .Include(c => c.Product)
+            .ThenInclude(p => p!.BulkTiers)
             .Where(c => c.CartKey == key && c.Product != null && c.Product.IsActive)
             .OrderBy(c => c.CreatedAt)
             .ToListAsync();
 
-        var items = rawItems.Select(c => new CartItemViewDto(
-            c.Id,
-            c.ProductId,
-            c.Product!.Name,
-            c.Product.Slug,
-            c.Product.ImageUrl,
-            c.Product.ColorName,
-            c.SelectedSize,
-            c.Product.Price,
-            c.Quantity,
-            c.Product.StockQuantity,
-            c.Product.Price * c.Quantity
-        )).ToList();
+        var items = rawItems.Select(c =>
+        {
+            var maxStock = c.Product!.GetStockForSize(c.SelectedSize);
+            var effectiveUnit = c.Product.GetEffectiveUnitPrice(c.Quantity);
+            return new CartItemViewDto(
+                c.Id,
+                c.ProductId,
+                c.Product.Name,
+                c.Product.Slug,
+                c.Product.ImageUrl,
+                c.Product.ColorName,
+                c.SelectedSize,
+                effectiveUnit,
+                c.Quantity,
+                maxStock,
+                effectiveUnit * c.Quantity
+            );
+        }).ToList();
 
         var subtotal = items.Sum(i => i.LineTotal);
-        var shipping = items.Count == 0 ? 0m : (subtotal >= FreeShippingThreshold ? 0m : StandardShipping);
-        var tax = Math.Round(subtotal * TaxRate, 2);
-        var total = subtotal + shipping + tax;
+        decimal discountAmt = 0m;
+        bool freeShippingPromo = false;
+        string? appliedCode = null;
+        string? promoDesc = null;
 
-        return new CartSummaryDto(items, items.Sum(i => i.Quantity), subtotal, shipping, tax, total, FreeShippingThreshold);
+        var activeCode = GetActivePromoCode();
+        if (!string.IsNullOrEmpty(activeCode) && items.Count > 0)
+        {
+            var discount = await _db.DiscountCodes.FirstOrDefaultAsync(d => d.Code == activeCode && d.IsActive);
+            if (discount is not null
+                && (!discount.ExpiresAt.HasValue || discount.ExpiresAt.Value >= DateTime.UtcNow)
+                && (!discount.MaxUses.HasValue || discount.TimesUsed < discount.MaxUses.Value)
+                && subtotal >= discount.MinOrderAmount)
+            {
+                appliedCode = discount.Code;
+                promoDesc = discount.Description;
+                switch (discount.Type)
+                {
+                    case DiscountType.Percentage:
+                        discountAmt = Math.Round(subtotal * (discount.Value / 100m), 2);
+                        break;
+                    case DiscountType.FixedAmount:
+                        discountAmt = Math.Min(subtotal, discount.Value);
+                        break;
+                    case DiscountType.FreeShipping:
+                        freeShippingPromo = true;
+                        break;
+                }
+            }
+        }
+
+        var discountedSubtotal = Math.Max(0m, subtotal - discountAmt);
+        var shipping = items.Count == 0
+            ? 0m
+            : (freeShippingPromo || discountedSubtotal >= FreeShippingThreshold ? 0m : StandardShipping);
+        var tax = Math.Round(discountedSubtotal * TaxRate, 2);
+        var total = discountedSubtotal + shipping + tax;
+
+        return new CartSummaryDto(
+            items,
+            items.Sum(i => i.Quantity),
+            subtotal,
+            appliedCode,
+            promoDesc,
+            discountAmt,
+            shipping,
+            tax,
+            total,
+            FreeShippingThreshold
+        );
     }
 
     public async Task<(bool Ok, string Message, CartSummaryDto Cart)> AddItemAsync(int productId, string size, int quantity = 1)
     {
         if (quantity < 1) quantity = 1;
 
-        var product = await _db.Products.FirstOrDefaultAsync(p => p.Id == productId && p.IsActive);
+        var product = await _db.Products
+            .Include(p => p.Variants)
+            .FirstOrDefaultAsync(p => p.Id == productId && p.IsActive);
+
         if (product is null)
             return (false, "Product not found.", await GetCartAsync());
-
-        if (product.StockQuantity <= 0)
-            return (false, "This item is currently out of stock.", await GetCartAsync());
 
         var sizes = product.GetSizeList();
         var chosenSize = string.IsNullOrWhiteSpace(size) ? (sizes.FirstOrDefault() ?? "One Size") : size.Trim();
@@ -178,6 +293,14 @@ public class CartService
         {
             chosenSize = sizes.First();
         }
+        else if (sizes.Count > 0)
+        {
+            chosenSize = sizes.First(s => s.Equals(chosenSize, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var available = product.GetStockForSize(chosenSize);
+        if (available <= 0)
+            return (false, $"{product.Name} ({chosenSize}) is currently out of stock.", await GetCartAsync());
 
         var key = ResolveCartKey(createGuestCookieIfMissing: true);
         var existing = await _db.CartItems.FirstOrDefaultAsync(c =>
@@ -185,8 +308,7 @@ public class CartService
 
         if (existing is not null)
         {
-            var nextQty = Math.Min(product.StockQuantity, existing.Quantity + quantity);
-            existing.Quantity = nextQty;
+            existing.Quantity = Math.Min(available, existing.Quantity + quantity);
         }
         else
         {
@@ -195,7 +317,7 @@ public class CartService
                 CartKey = key,
                 ProductId = productId,
                 SelectedSize = chosenSize,
-                Quantity = Math.Min(product.StockQuantity, quantity)
+                Quantity = Math.Min(available, quantity)
             });
         }
 
@@ -209,8 +331,11 @@ public class CartService
         if (string.IsNullOrEmpty(key))
             return (false, await GetCartAsync());
 
-        var item = await _db.CartItems.Include(c => c.Product)
+        var item = await _db.CartItems
+            .Include(c => c.Product)
+            .ThenInclude(p => p!.Variants)
             .FirstOrDefaultAsync(c => c.Id == cartItemId && c.CartKey == key);
+
         if (item is null)
             return (false, await GetCartAsync());
 
@@ -220,7 +345,7 @@ public class CartService
         }
         else
         {
-            var max = item.Product?.StockQuantity ?? 99;
+            var max = item.Product?.GetStockForSize(item.SelectedSize) ?? 99;
             item.Quantity = Math.Min(Math.Max(1, quantity), Math.Max(1, max));
         }
 
@@ -247,13 +372,15 @@ public class CartService
     public async Task ClearCartAsync()
     {
         var key = ResolveCartKey(createGuestCookieIfMissing: false);
-        if (string.IsNullOrEmpty(key)) return;
-
-        var items = await _db.CartItems.Where(c => c.CartKey == key).ToListAsync();
-        if (items.Count > 0)
+        if (!string.IsNullOrEmpty(key))
         {
-            _db.CartItems.RemoveRange(items);
-            await _db.SaveChangesAsync();
+            var items = await _db.CartItems.Where(c => c.CartKey == key).ToListAsync();
+            if (items.Count > 0)
+            {
+                _db.CartItems.RemoveRange(items);
+                await _db.SaveChangesAsync();
+            }
         }
+        await RemovePromoCodeAsync();
     }
 }

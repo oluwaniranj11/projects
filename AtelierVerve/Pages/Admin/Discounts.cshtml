@@ -1,0 +1,126 @@
+@page "/Admin/Discounts"
+@model AtelierVerve.Pages.Admin.DiscountsModel
+@{
+    ViewData["Title"] = "Promo Codes";
+}
+
+<div class="container" style="padding-bottom:80px;">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+        <div>
+            <span class="eyebrow" style="color:var(--terracotta);">Promotions &amp; Margin Guardrail</span>
+            <h1>Discount &amp; Promo Codes</h1>
+        </div>
+        <div style="display:flex;gap:8px;">
+            <a asp-page="/Admin/Margins" class="btn btn-outline btn-sm">Profit &amp; Margin AI</a>
+            <a asp-page="/Admin/Index" class="btn btn-outline btn-sm">&larr; Dashboard</a>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <div class="alert alert-success">@Model.StatusMessage</div>
+    }
+
+    @if (Model.LastEvaluation is not null && !Model.LastEvaluation.IsSafeForAllProducts)
+    {
+        <div class="alert alert-danger">
+            <strong>Margin Agent Warning:</strong> @Model.LastEvaluation.SummaryMessage
+            @if (Model.LastEvaluation.LossMakingProducts.Count > 0)
+            {
+                <ul style="margin:6px 0 0 18px;">
+                    @foreach (var item in Model.LastEvaluation.LossMakingProducts.Take(5))
+                    {
+                        <li><strong>LOSS:</strong> @item</li>
+                    }
+                </ul>
+            }
+            @if (Model.LastEvaluation.RiskyProducts.Count > 0)
+            {
+                <ul style="margin:6px 0 0 18px;">
+                    @foreach (var item in Model.LastEvaluation.RiskyProducts.Take(5))
+                    {
+                        <li><strong>RISK:</strong> @item</li>
+                    }
+                </ul>
+            }
+        </div>
+    }
+
+    <div class="checkout-grid" style="grid-template-columns:1.35fr 0.75fr;gap:28px;">
+        <div style="overflow-x:auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Type &amp; Value</th>
+                        <th>Min Order</th>
+                        <th>Uses</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in Model.Discounts)
+                    {
+                        <tr>
+                            <td>
+                                <strong><code>@d.Code</code></strong>
+                                <div style="font-size:12px;color:var(--ink-muted);">@d.Description</div>
+                            </td>
+                            <td>@d.Type (@(d.Type == DiscountType.Percentage ? $"{d.Value:0}%" : d.Type == DiscountType.FixedAmount ? $"${d.Value:N2}" : "Free Shipping"))</td>
+                            <td>$@d.MinOrderAmount.ToString("N2")</td>
+                            <td>@d.TimesUsed @(d.MaxUses.HasValue ? $"/ {d.MaxUses}" : "")</td>
+                            <td><span class="status-pill @(d.IsActive ? "status-Paid" : "status-Cancelled")">@(d.IsActive ? "Active" : "Paused")</span></td>
+                            <td>
+                                <form method="post" asp-page-handler="Toggle">
+                                    <input type="hidden" name="id" value="@d.Id" />
+                                    <button type="submit" class="btn btn-outline btn-sm">@(d.IsActive ? "Pause" : "Activate")</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <form method="post" asp-page-handler="Create" class="panel">
+            <h3>New Promo Code</h3>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+            <div class="field">
+                <label asp-for="Input.Code">Code</label>
+                <input asp-for="Input.Code" class="input-control" placeholder="WINTER15" />
+            </div>
+            <div class="field">
+                <label asp-for="Input.Description">Description</label>
+                <input asp-for="Input.Description" class="input-control" placeholder="15% off winter collection" />
+            </div>
+            <div class="form-grid-2">
+                <div class="field">
+                    <label asp-for="Input.Type">Type</label>
+                    <select asp-for="Input.Type" asp-items="Html.GetEnumSelectList<DiscountType>()" class="select-control"></select>
+                </div>
+                <div class="field">
+                    <label asp-for="Input.Value">Value (% or $)</label>
+                    <input asp-for="Input.Value" class="input-control" step="0.01" />
+                </div>
+            </div>
+            <div class="form-grid-2">
+                <div class="field">
+                    <label asp-for="Input.MinOrderAmount">Min Subtotal</label>
+                    <input asp-for="Input.MinOrderAmount" class="input-control" step="0.01" />
+                </div>
+                <div class="field">
+                    <label asp-for="Input.MaxUses">Max Uses (optional)</label>
+                    <input asp-for="Input.MaxUses" class="input-control" />
+                </div>
+            </div>
+            @if (User.IsInRole("SuperAdmin"))
+            {
+                <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:14px;color:var(--terracotta);">
+                    <input asp-for="Input.OverrideMarginGuardrail" /> SuperAdmin: Override margin safety check if risky
+                </label>
+            }
+            <button type="submit" class="btn btn-primary btn-full">Validate &amp; Create Promo</button>
+        </form>
+    </div>
+</div>

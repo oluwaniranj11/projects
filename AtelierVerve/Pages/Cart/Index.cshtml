@@ -10,6 +10,11 @@
         <h1>Shopping Bag (@Model.Summary.TotalItems)</h1>
     </div>
 
+    @if (!string.IsNullOrEmpty(Model.PromoFeedback))
+    {
+        <div class="alert">@Model.PromoFeedback</div>
+    }
+
     @if (Model.Summary.Items.Count == 0)
     {
         <div class="panel" style="text-align:center;padding:64px 24px;margin-bottom:64px;">
@@ -70,10 +75,33 @@
 
             <div class="panel">
                 <h3>Order Summary</h3>
+
+                <form method="post" asp-page-handler="ApplyPromo" style="display:flex;gap:8px;margin-bottom:16px;">
+                    <input type="text" name="promoCode" value="@Model.Summary.AppliedPromoCode" placeholder="Promo code (e.g. ATELIER10)" class="input-control" />
+                    <button type="submit" class="btn btn-outline btn-sm">Apply</button>
+                </form>
+
+                @if (!string.IsNullOrEmpty(Model.Summary.AppliedPromoCode))
+                {
+                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;background:var(--surface);padding:8px 10px;margin-bottom:14px;">
+                        <span>Code <strong>@Model.Summary.AppliedPromoCode</strong> active</span>
+                        <form method="post" asp-page-handler="RemovePromo">
+                            <button type="submit" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:12px;">Remove</button>
+                        </form>
+                    </div>
+                }
+
                 <div class="pdp-spec-row">
                     <span>Subtotal</span>
                     <span>$@Model.Summary.Subtotal.ToString("N2")</span>
                 </div>
+                @if (Model.Summary.DiscountAmount > 0)
+                {
+                    <div class="pdp-spec-row" style="color:var(--success);">
+                        <span>Discount (@Model.Summary.AppliedPromoCode)</span>
+                        <span>&minus;$@Model.Summary.DiscountAmount.ToString("N2")</span>
+                    </div>
+                }
                 <div class="pdp-spec-row">
                     <span>Express Shipping</span>
                     <span>@(Model.Summary.ShippingCost == 0 ? "Complimentary" : $"${Model.Summary.ShippingCost:N2}")</span>

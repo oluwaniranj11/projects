@@ -40,6 +40,7 @@ public class IndexModel : PageModel
 
         var query = _db.Products
             .Include(p => p.Category)
+            .Include(p => p.Variants)
             .Where(p => p.IsActive);
 
         if (!string.IsNullOrWhiteSpace(Category))

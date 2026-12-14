@@ -1,6 +1,6 @@
 (function () {
   const state = {
-    cart: window.__INITIAL_CART__ || { items: [], totalItems: 0, subtotal: 0, freeShippingThreshold: 250 }
+    cart: window.__INITIAL_CART__ || { items: [], totalItems: 0, subtotal: 0, discountAmount: 0, freeShippingThreshold: 250 }
   };
 
   const fmt = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -17,7 +17,7 @@
     el.className = 'toast';
     el.textContent = msg;
     container.appendChild(el);
-    setTimeout(() => el.remove(), 3200);
+    setTimeout(() => el.remove(), 3400);
   }
 
   function openCart() {
@@ -40,12 +40,33 @@
     const subEl = document.getElementById('drawerSubtotal');
     if (subEl) subEl.textContent = fmt(cart.subtotal);
 
+    const promoBadge = document.getElementById('drawerPromoBadge');
+    const promoText = document.getElementById('drawerPromoText');
+    const discRow = document.getElementById('drawerDiscountRow');
+    const discAmt = document.getElementById('drawerDiscountAmt');
+    const promoInput = document.getElementById('drawerPromoInput');
+
+    if (cart.appliedPromoCode) {
+      if (promoBadge) promoBadge.style.display = 'flex';
+      if (promoText) promoText.textContent = `${cart.appliedPromoCode} applied`;
+      if (promoInput && !promoInput.value) promoInput.value = cart.appliedPromoCode;
+    } else {
+      if (promoBadge) promoBadge.style.display = 'none';
+    }
+
+    if (cart.discountAmount > 0) {
+      if (discRow) discRow.style.display = 'flex';
+      if (discAmt) discAmt.textContent = '-' + fmt(cart.discountAmount);
+    } else if (discRow) {
+      discRow.style.display = 'none';
+    }
+
     const meter = document.getElementById('shippingMeter');
     if (meter) {
       const threshold = cart.freeShippingThreshold || 250;
       const pct = Math.min(100, Math.round((cart.subtotal / threshold) * 100));
       const rem = Math.max(0, threshold - cart.subtotal);
-      meter.innerHTML = rem === 0 && cart.totalItems > 0
+      meter.innerHTML = (cart.shippingCost === 0 && cart.totalItems > 0)
         ? `<span>You have unlocked <strong>complimentary express shipping</strong>.</span><div class="meter-bar"><div class="meter-fill" style="width:100%"></div></div>`
         : `<span>Add <strong>${fmt(rem)}</strong> more for complimentary express shipping.</span><div class="meter-bar"><div class="meter-fill" style="width:${pct}%"></div></div>`;
     }
@@ -94,14 +115,14 @@
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload || {})
     });
-    return await res.json();
+    return { status: res.status, data: await res.json().catch(() => ({})) };
   }
 
   window.AtelierCart = {
     async add(productId, size, quantity = 1) {
-      const data = await apiPost('/api/cart/add', { productId, size, quantity });
+      const { data } = await apiPost('/api/cart/add', { productId, size, quantity });
       if (data.cart) renderCart(data.cart);
       if (data.ok) {
         showToast(data.message || 'Added to bag.');
@@ -117,10 +138,30 @@
     if (quickBtn) {
       e.preventDefault();
       const productId = parseInt(quickBtn.dataset.quickAdd, 10);
+      const explicitSize = quickBtn.dataset.size || '';
       const card = quickBtn.closest('.product-card');
       const select = card?.querySelector('.quick-size-select');
-      const size = select ? select.value : '';
+      const size = explicitSize || (select ? select.value : '');
       await window.AtelierCart.add(productId, size, 1);
+      return;
+    }
+
+    const wishBtn = e.target.closest('[data-wishlist-toggle]');
+    if (wishBtn) {
+      e.preventDefault();
+      const productId = parseInt(wishBtn.dataset.wishlistToggle, 10);
+      const { status, data } = await apiPost('/api/wishlist/toggle', { productId });
+      if (status === 401) {
+        window.location.href = '/Account/Login?ReturnUrl=' + encodeURIComponent(window.location.pathname);
+        return;
+      }
+      if (data.ok) {
+        wishBtn.classList.toggle('wishlisted', data.saved);
+        if (wishBtn.textContent.includes('Wishlist') || wishBtn.textContent.includes('Save')) {
+          wishBtn.textContent = data.saved ? 'Saved in Wishlist' : 'Save Piece';
+        }
+        showToast(data.saved ? 'Saved to your Wishlist.' : 'Removed from Wishlist.');
+      }
       return;
     }
 
@@ -128,7 +169,7 @@
     if (qtyBtn) {
       const id = parseInt(qtyBtn.dataset.qtyId, 10);
       const qty = parseInt(qtyBtn.dataset.qtyVal, 10);
-      const data = await apiPost('/api/cart/update', { cartItemId: id, quantity: qty });
+      const { data } = await apiPost('/api/cart/update', { cartItemId: id, quantity: qty });
       if (data.cart) renderCart(data.cart);
       return;
     }
@@ -136,14 +177,35 @@
     const remBtn = e.target.closest('[data-remove-id]');
     if (remBtn) {
       const id = parseInt(remBtn.dataset.removeId, 10);
-      const data = await apiPost('/api/cart/remove', { cartItemId: id });
+      const { data } = await apiPost('/api/cart/remove', { cartItemId: id });
       if (data.cart) renderCart(data.cart);
+      return;
+    }
+
+    const chipBtn = e.target.closest('[data-ai-chip]');
+    if (chipBtn) {
+      sendAiMessage(chipBtn.dataset.aiChip);
       return;
     }
 
     if (accountDropdown && !e.target.closest('.account-menu')) {
       accountDropdown.classList.remove('open');
     }
+  });
+
+  document.getElementById('drawerPromoApplyBtn')?.addEventListener('click', async () => {
+    const code = document.getElementById('drawerPromoInput')?.value || '';
+    const { data } = await apiPost('/api/cart/promo', { code });
+    if (data.cart) renderCart(data.cart);
+    showToast(data.message || 'Promo updated.');
+  });
+
+  document.getElementById('drawerPromoRemoveBtn')?.addEventListener('click', async () => {
+    const { data } = await apiPost('/api/cart/promo/remove', {});
+    if (data.cart) renderCart(data.cart);
+    const inp = document.getElementById('drawerPromoInput');
+    if (inp) inp.value = '';
+    showToast('Promo code removed.');
   });
 
   document.getElementById('openCartBtn')?.addEventListener('click', openCart);
@@ -197,6 +259,119 @@
         </a>
       `).join('');
     }, 220);
+  });
+
+  // Atelier AI Concierge (Multi-Turn + File Upload + Live Automations)
+  const aiPanel = document.getElementById('aiPanel');
+  const aiMessages = document.getElementById('aiMessages');
+  const aiInput = document.getElementById('aiInput');
+  const aiForm = document.getElementById('aiForm');
+  const aiFileInput = document.getElementById('aiFileInput');
+  const aiAttachPreview = document.getElementById('aiAttachPreview');
+  const aiAttachName = document.getElementById('aiAttachName');
+  const aiHistory = [];
+
+  document.getElementById('aiLauncherBtn')?.addEventListener('click', () => {
+    aiPanel?.classList.toggle('open');
+    if (aiPanel?.classList.contains('open')) setTimeout(() => aiInput?.focus(), 80);
+  });
+  document.getElementById('aiCloseBtn')?.addEventListener('click', () => {
+    aiPanel?.classList.remove('open');
+  });
+
+  document.getElementById('aiAttachBtn')?.addEventListener('click', () => aiFileInput?.click());
+  aiFileInput?.addEventListener('change', () => {
+    const f = aiFileInput.files?.[0];
+    if (f && aiAttachPreview && aiAttachName) {
+      aiAttachName.textContent = `Attached: ${f.name}`;
+      aiAttachPreview.style.display = 'flex';
+    }
+  });
+  document.getElementById('aiAttachClear')?.addEventListener('click', () => {
+    if (aiFileInput) aiFileInput.value = '';
+    if (aiAttachPreview) aiAttachPreview.style.display = 'none';
+  });
+
+  async function sendAiMessage(text) {
+    const trimmed = (text || '').trim();
+    const attachedFile = aiFileInput?.files?.[0] || null;
+    if ((!trimmed && !attachedFile) || !aiMessages) return;
+
+    const userBubble = document.createElement('div');
+    userBubble.className = 'ai-msg user';
+    userBubble.textContent = attachedFile ? `${trimmed ? trimmed + ' ' : ''}[Attached: ${attachedFile.name}]` : trimmed;
+    aiMessages.appendChild(userBubble);
+    aiMessages.scrollTop = aiMessages.scrollHeight;
+
+    const isAdminPage = window.location.pathname.toLowerCase().startsWith('/admin') || window.location.pathname.toLowerCase().startsWith('/vendor');
+    let data = {};
+
+    if (attachedFile) {
+      const fd = new FormData();
+      fd.append('message', trimmed);
+      fd.append('adminMode', String(isAdminPage));
+      fd.append('historyJson', JSON.stringify(aiHistory.slice(-8)));
+      fd.append('file', attachedFile);
+      const res = await fetch('/api/assistant/upload-and-chat', { method: 'POST', body: fd });
+      data = await res.json().catch(() => ({}));
+      if (aiFileInput) aiFileInput.value = '';
+      if (aiAttachPreview) aiAttachPreview.style.display = 'none';
+    } else {
+      const res = await apiPost('/api/assistant/chat', {
+        message: trimmed,
+        adminMode: isAdminPage,
+        history: aiHistory.slice(-8)
+      });
+      data = res.data;
+    }
+
+    const replyText = data.answer || 'Unable to respond right now.';
+    aiHistory.push({ role: 'user', text: trimmed || '[Uploaded file]' });
+    aiHistory.push({ role: 'assistant', text: replyText });
+
+    if (data.updatedCart) {
+      renderCart(data.updatedCart);
+      showToast('Bag updated by Atelier AI.');
+    }
+
+    const botBubble = document.createElement('div');
+    botBubble.className = 'ai-msg bot';
+    const p = document.createElement('p');
+    p.textContent = replyText;
+    botBubble.appendChild(p);
+
+    if (data.providerUsed) {
+      const tag = document.createElement('div');
+      tag.style.cssText = 'font-size:10px;color:var(--ink-muted);margin-top:6px;text-transform:uppercase;letter-spacing:0.06em;';
+      tag.textContent = data.actionExecuted ? `${data.providerUsed} · ${data.actionExecuted}` : data.providerUsed;
+      botBubble.appendChild(tag);
+    }
+
+    if (data.products && data.products.length > 0) {
+      data.products.forEach(prod => {
+        const card = document.createElement('div');
+        card.className = 'ai-product-mini';
+        card.innerHTML = `
+          <img src="${prod.imageUrl}" alt="${prod.name}" />
+          <div style="flex:1;min-width:0;">
+            <a href="/Product/${prod.slug}" style="font-weight:600;font-size:12.5px;display:block;">${prod.name}</a>
+            <small style="color:var(--ink-muted);">${fmt(prod.price)} &middot; ${prod.defaultSize}</small>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" data-quick-add="${prod.id}" data-size="${prod.defaultSize}">Add</button>
+        `;
+        botBubble.appendChild(card);
+      });
+    }
+
+    aiMessages.appendChild(botBubble);
+    aiMessages.scrollTop = aiMessages.scrollHeight;
+  }
+
+  aiForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const val = aiInput?.value || '';
+    if (aiInput) aiInput.value = '';
+    await sendAiMessage(val);
   });
 
   renderCart(state.cart);

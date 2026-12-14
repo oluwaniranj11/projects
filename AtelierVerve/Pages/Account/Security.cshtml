@@ -1,0 +1,73 @@
+@page "/Account/Security"
+@model AtelierVerve.Pages.Account.SecurityModel
+@{
+    ViewData["Title"] = "Account Security (2FA)";
+}
+
+<div class="container" style="max-width:740px;padding-bottom:80px;">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+        <div>
+            <span class="eyebrow" style="color:var(--terracotta);">Zero-Cost 2FA Protection</span>
+            <h1>Two-Factor Authentication</h1>
+        </div>
+        <a href="@Model.PortalUrl" class="btn btn-outline btn-sm">&larr; @Model.PortalLabel</a>
+    </div>
+
+    @if (Model.Onboarding)
+    {
+        <div class="timeline-steps" style="margin-bottom:24px;">
+            <div class="timeline-step done"><span>1</span><strong>Account Created</strong></div>
+            <div class="timeline-step @(Model.IsTwoFactorEnabled ? "done" : "")"><span>2</span><strong>Secure 2FA</strong></div>
+            <div class="timeline-step"><span>3</span><strong>Verification</strong></div>
+            <div class="timeline-step"><span>4</span><strong>Active Portal</strong></div>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <div class="alert alert-success">@Model.StatusMessage</div>
+    }
+
+    <div class="panel">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+        @if (Model.IsTwoFactorEnabled)
+        {
+            <div class="alert alert-success">
+                <strong>2FA Active:</strong> Your account is protected by TOTP Authenticator verification.
+            </div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+                <a href="@Model.PortalUrl" class="btn btn-primary">@Model.PortalLabel &rarr;</a>
+                <form method="post" asp-page-handler="Disable2fa">
+                    <input type="hidden" asp-for="ReturnUrl" />
+                    <input type="hidden" asp-for="Onboarding" />
+                    <button type="submit" class="btn btn-danger btn-sm">Disable &amp; Reset 2FA Key</button>
+                </form>
+            </div>
+        }
+        else
+        {
+            <p style="color:var(--ink-muted);margin-top:0;">
+                Partner, Agent, Admin, and SuperAdmin accounts are recommended to enable free TOTP Two-Factor Authentication using Google Authenticator, Microsoft Authenticator, or Authy.
+            </p>
+            <div style="background:var(--surface);padding:16px;border:1px solid var(--border);margin-bottom:18px;">
+                <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.1em;color:var(--ink-muted);">Setup Key (Enter manually in Authenticator app)</div>
+                <div style="font-size:18px;font-weight:700;letter-spacing:0.08em;margin-top:6px;"><code>@Model.SharedKey</code></div>
+                <div style="font-size:11.5px;color:var(--ink-muted);margin-top:8px;word-break:break-all;">URI: <code>@Model.AuthenticatorUri</code></div>
+            </div>
+
+            <form method="post" asp-page-handler="Enable2fa">
+                <input type="hidden" asp-for="ReturnUrl" />
+                <input type="hidden" asp-for="Onboarding" />
+                <div class="field">
+                    <label for="VerificationCode">6-Digit Authenticator Code</label>
+                    <input asp-for="VerificationCode" class="input-control" placeholder="123456" autocomplete="off" />
+                </div>
+                <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+                    <button type="submit" class="btn btn-primary">Verify &amp; Enable 2FA</button>
+                    <a href="@Model.PortalUrl" class="btn btn-outline">Skip for Now &amp; @Model.PortalLabel</a>
+                </div>
+            </form>
+        }
+    </div>
+</div>

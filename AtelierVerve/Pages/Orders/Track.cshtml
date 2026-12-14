@@ -1,0 +1,84 @@
+@page "/Orders/Track"
+@model AtelierVerve.Pages.Orders.TrackModel
+@{
+    ViewData["Title"] = "Track Order";
+}
+
+<div class="container" style="max-width:840px;padding-bottom:80px;">
+    <div class="page-header">
+        <span class="eyebrow" style="color:var(--terracotta);">Client Care</span>
+        <h1>Track Your Order</h1>
+    </div>
+
+    <form method="get" class="panel" style="margin-bottom:28px;">
+        <div class="form-grid-2">
+            <div class="field">
+                <label for="orderNumInput">Order Number</label>
+                <input id="orderNumInput" name="orderNumber" value="@Model.OrderNumber" class="input-control" placeholder="AV-2026-1001" required />
+            </div>
+            <div class="field">
+                <label for="orderEmailInput">Order Email</label>
+                <input id="orderEmailInput" name="email" type="email" value="@Model.Email" class="input-control" placeholder="claire@atelierverve.com" required />
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Lookup Order Status</button>
+    </form>
+
+    @if (Model.Searched && Model.FoundOrder is null)
+    {
+        <div class="alert alert-danger">No order matched <strong>@Model.OrderNumber</strong> for <strong>@Model.Email</strong>. Please verify both fields.</div>
+    }
+    else if (Model.FoundOrder is not null)
+    {
+        var o = Model.FoundOrder;
+        var step = o.Status switch
+        {
+            OrderStatus.Paid => 1,
+            OrderStatus.Processing => 2,
+            OrderStatus.Shipped => 3,
+            OrderStatus.Delivered => 4,
+            _ => 0
+        };
+
+        <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:22px;">
+                <div>
+                    <h2 style="margin:0;">@o.OrderNumber</h2>
+                    <span style="font-size:13px;color:var(--ink-muted);">Placed @o.CreatedAt.ToString("MMM dd, yyyy") &middot; @o.CustomerName</span>
+                </div>
+                <span class="status-pill status-@o.Status">@o.Status</span>
+            </div>
+
+            @if (o.Status != OrderStatus.Cancelled)
+            {
+                <div class="timeline-steps">
+                    <div class="timeline-step @(step >= 1 ? "done" : "")"><span>1</span><strong>Confirmed &amp; Paid</strong></div>
+                    <div class="timeline-step @(step >= 2 ? "done" : "")"><span>2</span><strong>Atelier Prep</strong></div>
+                    <div class="timeline-step @(step >= 3 ? "done" : "")"><span>3</span><strong>Dispatched</strong></div>
+                    <div class="timeline-step @(step >= 4 ? "done" : "")"><span>4</span><strong>Delivered</strong></div>
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(o.TrackingNumber))
+            {
+                <div class="alert alert-success" style="margin-top:16px;">
+                    <strong>@(o.CarrierName ?? "Express Courier")</strong> &middot; Tracking Number: <code>@o.TrackingNumber</code>
+                </div>
+            }
+
+            <div style="margin-top:20px;">
+                @foreach (var item in o.Items)
+                {
+                    <div style="display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);">
+                        <img src="@item.ProductImageUrl" alt="@item.ProductName" style="width:48px;height:62px;object-fit:cover;border:1px solid var(--border);" />
+                        <div style="flex:1;">
+                            <strong>@item.ProductName</strong>
+                            <div style="font-size:12px;color:var(--ink-muted);">Size @item.SelectedSize &times; @item.Quantity</div>
+                        </div>
+                        <strong>$@((item.UnitPrice * item.Quantity).ToString("N2"))</strong>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>

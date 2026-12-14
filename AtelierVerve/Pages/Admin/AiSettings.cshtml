@@ -1,0 +1,70 @@
+@page "/Admin/AiSettings"
+@model AtelierVerve.Pages.Admin.AiSettingsModel
+@{
+    ViewData["Title"] = "Atelier AI Settings ($0 Free LLMs)";
+}
+
+<div class="container" style="max-width:780px;padding-bottom:80px;">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+        <div>
+            <span class="eyebrow" style="color:var(--terracotta);">SuperAdmin AI Configuration</span>
+            <h1>Atelier AI Provider Settings</h1>
+        </div>
+        <a asp-page="/Admin/Index" class="btn btn-outline btn-sm">&larr; Dashboard</a>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <div class="alert alert-success">@Model.StatusMessage</div>
+    }
+
+    <div class="alert" style="margin-bottom:24px;">
+        <strong>Active Mode:</strong> @Model.ActiveProvider
+    </div>
+
+    <form method="post" class="panel">
+        <h3>Option 1: Google Gemini Free Tier (Supports Vision/Image Uploads)</h3>
+        <p style="font-size:13px;color:var(--ink-muted);margin-top:0;">
+            Get a free API key (no credit card required) from Google AI Studio: https://aistudio.google.com/apikey
+        </p>
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="GeminiApiKey">Gemini API Key</label>
+                <input asp-for="GeminiApiKey" type="password" autocomplete="off" class="input-control" placeholder="AIza..." value="@Model.GeminiApiKey" />
+            </div>
+            <div class="field">
+                <label asp-for="GeminiModel">Gemini Model</label>
+                <input asp-for="GeminiModel" class="input-control" />
+            </div>
+        </div>
+
+        <h3 style="margin-top:24px;">Option 2: Groq Free Tier (Ultra-Fast Llama 3.3)</h3>
+        <p style="font-size:13px;color:var(--ink-muted);margin-top:0;">
+            Get a free API key at https://console.groq.com/keys
+        </p>
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="GroqApiKey">Groq API Key</label>
+                <input asp-for="GroqApiKey" type="password" autocomplete="off" class="input-control" placeholder="gsk_..." value="@Model.GroqApiKey" />
+            </div>
+            <div class="field">
+                <label asp-for="GroqModel">Groq Model</label>
+                <input asp-for="GroqModel" class="input-control" />
+            </div>
+        </div>
+
+        <h3 style="margin-top:24px;">Option 3: Local Ollama ($0 Forever, Offline)</h3>
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="OllamaUrl">Ollama Base URL</label>
+                <input asp-for="OllamaUrl" class="input-control" placeholder="http://localhost:11434" />
+            </div>
+            <div class="field">
+                <label asp-for="OllamaModel">Ollama Model</label>
+                <input asp-for="OllamaModel" class="input-control" />
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="margin-top:10px;">Save AI Settings</button>
+    </form>
+</div>

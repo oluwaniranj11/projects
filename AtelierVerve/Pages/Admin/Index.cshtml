@@ -10,14 +10,36 @@
             <span class="eyebrow" style="color:var(--terracotta);">Atelier Operations</span>
             <h1>Admin Studio</h1>
         </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            @if (Model.CanViewCatalog)
+            {
+                <a asp-page="/Admin/Products" class="btn btn-outline btn-sm">Products</a>
+                <a asp-page="/Admin/Categories" class="btn btn-outline btn-sm">Categories</a>
+            }
+            @if (Model.CanManageDiscounts)
+            {
+                <a asp-page="/Admin/Discounts" class="btn btn-outline btn-sm">Promo Codes</a>
+            }
+            @if (Model.CanViewMargins)
+            {
+                <a asp-page="/Admin/Margins" class="btn btn-outline btn-sm">Profit &amp; Margin AI</a>
+            }
+            @if (Model.CanApproveVendors)
+            {
+                <a asp-page="/Admin/Vendors" class="btn btn-outline btn-sm">Vendors &amp; Escrow</a>
+            }
+            @if (Model.CanViewAuditLog)
+            {
+                <a asp-page="/Admin/AuditLog" class="btn btn-outline btn-sm">Audit &amp; Emails</a>
+            }
             @if (Model.CanManageUsersOrRoles)
             {
                 <a asp-page="/Admin/Users" class="btn btn-outline btn-sm">Users &amp; Permissions</a>
             }
-            @if (Model.CanViewCatalog)
+            @if (User.IsInRole("SuperAdmin"))
             {
-                <a asp-page="/Admin/Products" class="btn btn-outline btn-sm">Manage Products</a>
+                <a asp-page="/Admin/AiSettings" class="btn btn-outline btn-sm">AI Settings</a>
+                <a href="/swagger" target="_blank" class="btn btn-outline btn-sm">Swagger UI</a>
             }
             @if (Model.CanCreateEditCatalog)
             {
@@ -25,6 +47,11 @@
             }
         </div>
     </div>
+
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <div class="alert alert-success">@Model.StatusMessage</div>
+    }
 
     <div class="kpi-grid">
         <div class="kpi-card">
@@ -45,29 +72,73 @@
         </div>
     </div>
 
+    <div class="panel" style="margin-bottom:28px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;">
+        <div>
+            <strong style="font-size:14px;">Admin Store Copilot</strong>
+            <div style="font-size:13px;color:var(--ink-muted);">Ask the bottom-right Atelier AI widget about low stock, weekly revenue, or order status—only store-relevant tasks allowed.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('aiLauncherBtn').click();" data-ai-chip="Summarize revenue and low stock inventory">Ask Low Stock &amp; Revenue</button>
+        </div>
+    </div>
+
     @if (Model.CanViewOrders)
     {
-        <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin-bottom:16px;">Orders &amp; Fulfillment</h2>
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px;">
+            <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin:0;">Orders &amp; Fulfillment</h2>
+
+            <form method="get" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input type="search" name="q" value="@Model.Q" placeholder="Order #, client, email..." class="input-control" style="width:210px;padding:8px 10px;" />
+                <select name="statusFilter" class="select-control" style="width:auto;padding:8px 10px;">
+                    <option value="">All Statuses</option>
+                    @foreach (OrderStatus st in Enum.GetValues(typeof(OrderStatus)))
+                    {
+                        <option value="@st" selected="@(Model.StatusFilter == st)">@st</option>
+                    }
+                </select>
+                <button type="submit" class="btn btn-outline btn-sm">Filter</button>
+                <a asp-page="/Admin/Index" class="btn btn-outline btn-sm">Reset</a>
+            </form>
+        </div>
+
+        @if (Model.CanUpdateOrderStatus)
+        {
+            <form method="post" asp-page-handler="BulkUpdateStatus" id="bulkOrderForm" style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
+                <span style="font-size:12.5px;color:var(--ink-muted);">Bulk action on selected:</span>
+                <select name="bulkStatus" class="select-control" style="width:auto;padding:6px 10px;font-size:12.5px;">
+                    @foreach (OrderStatus st in Enum.GetValues(typeof(OrderStatus)))
+                    {
+                        <option value="@st">@st</option>
+                    }
+                </select>
+                <button type="submit" class="btn btn-outline btn-sm">Apply Bulk Status</button>
+            </form>
+        }
+
         <div style="overflow-x:auto;margin-bottom:44px;">
             <table class="data-table">
                 <thead>
                     <tr>
+                        @if (Model.CanUpdateOrderStatus)
+                        {
+                            <th style="width:32px;"><input type="checkbox" onclick="document.querySelectorAll('.order-chk').forEach(c=>c.checked=this.checked)" /></th>
+                        }
                         <th>Order</th>
                         <th>Client</th>
                         <th>Items</th>
-                        <th>Payment</th>
                         <th>Total</th>
                         <th>Status</th>
-                        @if (Model.CanUpdateOrderStatus)
-                        {
-                            <th>Update</th>
-                        }
+                        <th>Update / Slip</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var order in Model.RecentOrders)
                     {
                         <tr>
+                            @if (Model.CanUpdateOrderStatus)
+                            {
+                                <td><input type="checkbox" name="selectedOrderIds" value="@order.Id" form="bulkOrderForm" class="order-chk" /></td>
+                            }
                             <td>
                                 <strong>@order.OrderNumber</strong>
                                 <div style="font-size:12px;color:var(--ink-muted);">@order.CreatedAt.ToString("MMM dd, yyyy")</div>
@@ -77,24 +148,36 @@
                                 <div style="font-size:12px;color:var(--ink-muted);">@order.CustomerEmail</div>
                             </td>
                             <td>@order.Items.Sum(i => i.Quantity)</td>
-                            <td>@order.PaymentProvider (@order.PaymentStatus)</td>
-                            <td><strong>$@order.TotalAmount.ToString("N2")</strong></td>
-                            <td><span class="status-pill status-@order.Status">@order.Status</span></td>
-                            @if (Model.CanUpdateOrderStatus)
-                            {
-                                <td>
-                                    <form method="post" asp-page-handler="UpdateStatus" style="display:flex;gap:6px;align-items:center;">
-                                        <input type="hidden" name="orderId" value="@order.Id" />
-                                        <select name="status" class="select-control" style="padding:6px 8px;font-size:12px;width:auto;">
-                                            @foreach (OrderStatus st in Enum.GetValues(typeof(OrderStatus)))
-                                            {
-                                                <option value="@st" selected="@(order.Status == st)">@st</option>
-                                            }
-                                        </select>
-                                        <button type="submit" class="btn btn-outline btn-sm">Save</button>
-                                    </form>
-                                </td>
-                            }
+                            <td>
+                                <strong>$@order.TotalAmount.ToString("N2")</strong>
+                                <div style="font-size:11px;color:var(--ink-muted);">@order.PaymentProvider (@order.PaymentStatus)</div>
+                            </td>
+                            <td>
+                                <span class="status-pill status-@order.Status">@order.Status</span>
+                                @if (!string.IsNullOrWhiteSpace(order.TrackingNumber))
+                                {
+                                    <div style="font-size:11px;color:var(--ink-muted);margin-top:4px;"><code>@order.TrackingNumber</code></div>
+                                }
+                            </td>
+                            <td>
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                                    @if (Model.CanUpdateOrderStatus)
+                                    {
+                                        <form method="post" asp-page-handler="UpdateStatus" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                                            <input type="hidden" name="orderId" value="@order.Id" />
+                                            <select name="status" class="select-control" style="padding:5px 7px;font-size:12px;width:auto;">
+                                                @foreach (OrderStatus st in Enum.GetValues(typeof(OrderStatus)))
+                                                {
+                                                    <option value="@st" selected="@(order.Status == st)">@st</option>
+                                                }
+                                            </select>
+                                            <input type="text" name="trackingNumber" value="@order.TrackingNumber" placeholder="Tracking #" class="input-control" style="width:110px;padding:5px 7px;font-size:12px;" />
+                                            <button type="submit" class="btn btn-outline btn-sm">Save</button>
+                                        </form>
+                                    }
+                                    <a asp-page="/Admin/PackingSlip" asp-route-orderNumber="@order.OrderNumber" target="_blank" class="btn btn-outline btn-sm">Slip</a>
+                                </div>
+                            </td>
                         </tr>
                     }
                 </tbody>

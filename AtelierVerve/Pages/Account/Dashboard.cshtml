@@ -1,0 +1,117 @@
+@page "/Account/Dashboard"
+@model AtelierVerve.Pages.Account.DashboardModel
+@{
+    ViewData["Title"] = "Consumer Dashboard";
+}
+
+<div class="container" style="padding-bottom:80px;">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+        <div>
+            <span class="eyebrow" style="color:var(--terracotta);">Welcome Back, @Model.Profile.FullName</span>
+            <h1>My Atelier Dashboard</h1>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a asp-page="/Account/Profile" class="btn btn-outline btn-sm">Saved Address</a>
+            <a asp-page="/Account/Security" class="btn btn-outline btn-sm">2FA Security</a>
+            <a asp-page="/Wishlist/Index" class="btn btn-outline btn-sm">Wishlist (@Model.WishlistCount)</a>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <div class="alert alert-success">@Model.StatusMessage</div>
+    }
+
+    <div class="kpi-grid" style="grid-template-columns:repeat(3, 1fr);">
+        <div class="kpi-card">
+            <div class="kpi-label">Total Orders</div>
+            <div class="kpi-value">@Model.RecentOrders.Count</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Active Layaway Plans</div>
+            <div class="kpi-value">@Model.ActivePlans.Count(p => p.Status == InstallmentStatus.Active)</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Saved Wishlist Pieces</div>
+            <div class="kpi-value">@Model.WishlistCount</div>
+        </div>
+    </div>
+
+    @if (Model.ActivePlans.Count > 0)
+    {
+        <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin-bottom:14px;">Safe Layaway / Installment Plans</h2>
+        <div style="display:flex;flex-direction:column;gap:16px;margin-bottom:40px;">
+            @foreach (var plan in Model.ActivePlans)
+            {
+                var pct = plan.TotalAmount > 0 ? Math.Min(100, Math.Round((plan.AmountPaid / plan.TotalAmount) * 100)) : 0;
+                var rem = Math.Max(0m, plan.TotalAmount - plan.AmountPaid);
+                var stepsLeft = Math.Max(1, plan.TotalInstallments - plan.InstallmentsPaid);
+                var nextAmt = stepsLeft == 1 ? rem : Math.Round(rem / stepsLeft, 2);
+
+                <div class="panel">
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                        <div>
+                            <strong>Order @plan.OrderNumber</strong>
+                            <span class="status-pill @(plan.Status == InstallmentStatus.Completed ? "status-Paid" : "status-Processing")" style="margin-left:8px;">@plan.Status</span>
+                            <div style="font-size:13px;color:var(--ink-muted);margin-top:4px;">
+                                $@plan.AmountPaid.ToString("N2") of $@plan.TotalAmount.ToString("N2") funded (@plan.InstallmentsPaid of @plan.TotalInstallments milestones)
+                            </div>
+                        </div>
+                        @if (plan.Status == InstallmentStatus.Active)
+                        {
+                            <form method="post" asp-page-handler="PayInstallment">
+                                <input type="hidden" name="planId" value="@plan.Id" />
+                                <button type="submit" class="btn btn-primary btn-sm">Pay Next Milestone ($@nextAmt.ToString("N2"))</button>
+                            </form>
+                        }
+                    </div>
+                    <div class="meter-bar" style="margin-top:12px;">
+                        <div class="meter-fill" style="width:@pct%"></div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin-bottom:14px;">Recent Orders &amp; Delivery</h2>
+    @if (Model.RecentOrders.Count == 0)
+    {
+        <div class="panel" style="text-align:center;padding:44px 20px;">
+            <p style="color:var(--ink-muted);">You haven't placed an order yet.</p>
+            <a asp-page="/Shop/Index" class="btn btn-primary btn-sm">Explore Collection</a>
+        </div>
+    }
+    else
+    {
+        <div style="overflow-x:auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Order</th>
+                        <th>Items</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in Model.RecentOrders)
+                    {
+                        <tr>
+                            <td>
+                                <strong>@o.OrderNumber</strong>
+                                <div style="font-size:12px;color:var(--ink-muted);">@o.CreatedAt.ToString("MMM dd, yyyy")</div>
+                            </td>
+                            <td>@string.Join(", ", o.Items.Select(i => $"{i.ProductName} ({i.SelectedSize})"))</td>
+                            <td><strong>$@o.TotalAmount.ToString("N2")</strong></td>
+                            <td><span class="status-pill status-@o.Status">@o.Status</span></td>
+                            <td>
+                                <a asp-page="/Orders/Track" asp-route-orderNumber="@o.OrderNumber" asp-route-email="@o.CustomerEmail" class="btn btn-outline btn-sm">Track</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

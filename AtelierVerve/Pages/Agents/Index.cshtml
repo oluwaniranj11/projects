@@ -1,0 +1,202 @@
+@page "/Agents"
+@model AtelierVerve.Pages.Agents.IndexModel
+@{
+    ViewData["Title"] = "Sales Agent Hub";
+    var refUrl = Model.Agent is not null ? $"{Request.Scheme}://{Request.Host}/?ref={Model.Agent.AgentCode}" : "";
+}
+
+<div class="container" style="padding-bottom:80px;">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;">
+        <div>
+            <span class="eyebrow" style="color:var(--terracotta);">Sales Agent Hub (JForce Model)</span>
+            <h1>@(Model.Agent?.FullName ?? "Sales Agent Portal")</h1>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a asp-page="/Account/Security" asp-route-returnUrl="/Agents" class="btn btn-outline btn-sm">2FA Security</a>
+            <a asp-page="/Shop/Index" class="btn btn-outline btn-sm">Browse Catalog</a>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <div class="alert alert-success">@Model.StatusMessage</div>
+    }
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger">@Model.ErrorMessage</div>
+    }
+
+    @if (!Model.IsTwoFactorEnabled)
+    {
+        <div class="alert alert-danger">
+            <strong>Security Step:</strong> Enable 2FA to secure your commission payouts.
+            <a asp-page="/Account/Security" asp-route-returnUrl="/Agents" asp-route-onboarding="true" style="text-decoration:underline;font-weight:600;">Enable 2FA &rarr;</a>
+        </div>
+    }
+
+    @if (Model.Agent is null)
+    {
+        <div class="panel" style="text-align:center;padding:52px 24px;">
+            <h3>No Agent Profile Linked</h3>
+            <p style="color:var(--ink-muted);margin-bottom:20px;">Join AtelierVerve Sales Agents to earn 5% commissions by placing assisted client orders or sharing referral links.</p>
+            <a asp-page="/Agents/Register" class="btn btn-primary btn-sm">Apply as Sales Agent</a>
+        </div>
+    }
+    else
+    {
+        @if (Model.Agent.Status != AgentVerificationStatus.Approved)
+        {
+            <div class="alert alert-danger">
+                <strong>Agent Status: @Model.Agent.Status</strong> — Compliance will verify your ID shortly so you can place assisted orders and withdraw commissions.
+            </div>
+        }
+
+        <div class="panel" style="margin-bottom:24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:var(--surface);">
+            <div>
+                <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.12em;color:var(--ink-muted);">Your Referral Link &middot; Code <code>@Model.Agent.AgentCode</code></div>
+                <strong style="font-size:15px;">@refUrl</strong>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="navigator.clipboard.writeText('@refUrl');this.textContent='Copied!';">Copy Referral Link</button>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-label">Pending Delivery Escrow</div>
+                <div class="kpi-value">$@Model.HeldCommission.ToString("N2")</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Available Payout</div>
+                <div class="kpi-value" style="color:var(--success);">$@Model.AvailableCommission.ToString("N2")</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Client Orders Placed</div>
+                <div class="kpi-value">@Model.CommissionOrders.Count</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Referral Link Clicks</div>
+                <div class="kpi-value">@Model.Agent.TotalClicks</div>
+            </div>
+        </div>
+
+        <div class="checkout-grid" style="grid-template-columns:1.25fr 0.75fr;gap:28px;padding-bottom:44px;">
+            <div>
+                <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin:0 0 14px;">Margin-Safe Commission Catalog</h2>
+                <div style="overflow-x:auto;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Piece</th>
+                                <th>Price</th>
+                                <th>Your 5% Commission</th>
+                                <th>Share</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var (p, m, comm) in Model.SellableProducts)
+                            {
+                                var shareLink = $"{Request.Scheme}://{Request.Host}/Product/{p.Slug}?ref={Model.Agent.AgentCode}";
+                                <tr>
+                                    <td>
+                                        <strong>@p.Name</strong>
+                                        <div style="font-size:12px;color:var(--ink-muted);">@p.Category?.Name &middot; @p.StockQuantity left</div>
+                                    </td>
+                                    <td>$@p.Price.ToString("N2")</td>
+                                    <td>
+                                        @if (comm > 0)
+                                        {
+                                            <strong style="color:var(--success);">$@comm.ToString("N2")</strong>
+                                        }
+                                        else
+                                        {
+                                            <span style="font-size:12px;color:var(--ink-muted);">Thin margin ($0)</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText('@shareLink');this.textContent='Copied';">Copy Link</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <form method="post" asp-page-handler="PlaceAssistedOrder" class="panel">
+                <h3>Place Order for a Client</h3>
+                <div class="field">
+                    <label asp-for="Assisted.ProductId">Select Piece</label>
+                    <select asp-for="Assisted.ProductId" class="select-control">
+                        @foreach (var (p, m, comm) in Model.SellableProducts)
+                        {
+                            <option value="@p.Id">@p.Name ($@p.Price:N2 — Comm $@comm:N2)</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-grid-2">
+                    <div class="field">
+                        <label asp-for="Assisted.Size">Size</label>
+                        <input asp-for="Assisted.Size" class="input-control" value="M" />
+                    </div>
+                    <div class="field">
+                        <label asp-for="Assisted.Quantity">Qty</label>
+                        <input asp-for="Assisted.Quantity" class="input-control" value="1" />
+                    </div>
+                </div>
+                <div class="field">
+                    <label asp-for="Assisted.ClientName">Client Full Name</label>
+                    <input asp-for="Assisted.ClientName" class="input-control" />
+                </div>
+                <div class="field">
+                    <label asp-for="Assisted.ClientEmail">Client Email</label>
+                    <input asp-for="Assisted.ClientEmail" class="input-control" />
+                </div>
+                <div class="field">
+                    <label asp-for="Assisted.ShippingAddress">Delivery Address</label>
+                    <input asp-for="Assisted.ShippingAddress" class="input-control" />
+                </div>
+                <div class="form-grid-2">
+                    <div class="field">
+                        <label asp-for="Assisted.City">City</label>
+                        <input asp-for="Assisted.City" class="input-control" />
+                    </div>
+                    <div class="field">
+                        <label asp-for="Assisted.Country">Country</label>
+                        <input asp-for="Assisted.Country" class="input-control" />
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Confirm Assisted Order</button>
+            </form>
+        </div>
+
+        <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin-bottom:14px;">My Commission Ledger</h2>
+        <div style="overflow-x:auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Order</th>
+                        <th>Client</th>
+                        <th>Order Total</th>
+                        <th>Your Commission</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.CommissionOrders.Count == 0)
+                    {
+                        <tr><td colspan="5" style="color:var(--ink-muted);">No client orders attributed yet. Share your link or place an assisted order above!</td></tr>
+                    }
+                    @foreach (var c in Model.CommissionOrders)
+                    {
+                        <tr>
+                            <td><strong>@c.OrderNumber</strong></td>
+                            <td>@c.ClientName (@c.ClientEmail)</td>
+                            <td>$@c.OrderTotal.ToString("N2")</td>
+                            <td><strong style="color:var(--success);">$@c.CommissionAmount.ToString("N2")</strong></td>
+                            <td><span class="status-pill @(c.Status == CommissionStatus.HeldUntilDelivery ? "status-Processing" : "status-Paid")">@c.Status</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

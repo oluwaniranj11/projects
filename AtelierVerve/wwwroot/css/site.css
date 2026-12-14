@@ -936,3 +936,183 @@ button, input, select, textarea { font-family: inherit; }
   .nav-links.open { display: flex; }
   .hide-sm { display: none; }
 }
+
+/* Wishlist, Variant Out-of-Stock, Order Timeline & AI Concierge */
+.wishlist-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: rgba(250, 248, 245, 0.92);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 3;
+}
+.wishlist-btn.wishlisted, .btn.wishlisted {
+  background: var(--terracotta);
+  border-color: var(--terracotta);
+  color: #fff;
+}
+.wishlist-btn.wishlisted svg { fill: #fff; }
+.size-pill.out {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.pdp-thumb-btn {
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.timeline-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.timeline-step {
+  padding: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.timeline-step span {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+.timeline-step.done {
+  border-color: var(--success);
+  background: #F1F8F4;
+  color: var(--ink);
+}
+.timeline-step.done span {
+  background: var(--success);
+  border-color: var(--success);
+  color: #fff;
+}
+
+.ai-launcher {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 160;
+  background: var(--accent);
+  color: #FAF8F5;
+  border: 1px solid rgba(255,255,255,0.2);
+  padding: 12px 20px;
+  border-radius: 99px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-lg);
+}
+.ai-launcher:hover { background: var(--terracotta); }
+
+.ai-panel {
+  position: fixed;
+  bottom: 82px;
+  right: 24px;
+  width: min(390px, calc(100vw - 32px));
+  height: 520px;
+  max-height: calc(100vh - 110px);
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  z-index: 165;
+  display: none;
+  flex-direction: column;
+}
+.ai-panel.open { display: flex; }
+.ai-header {
+  background: var(--accent);
+  color: #FAF8F5;
+  padding: 14px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ai-header strong { display: block; font-family: var(--serif); font-size: 20px; font-weight: 500; }
+.ai-header small { font-size: 11px; color: #D8D2C8; letter-spacing: 0.08em; text-transform: uppercase; }
+.ai-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--bg);
+}
+.ai-msg {
+  max-width: 92%;
+  padding: 10px 13px;
+  font-size: 13.5px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.ai-msg p { margin: 0; }
+.ai-msg.user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: #FAF8F5;
+  border-color: var(--accent);
+}
+.ai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.ai-chips button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 5px 9px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.ai-chips button:hover { border-color: var(--ink); }
+.ai-product-mini {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.ai-product-mini img { width: 44px; height: 56px; object-fit: cover; }
+.ai-input-row {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+}
+.ai-input-row input {
+  flex: 1;
+  border: 1px solid var(--border);
+  padding: 9px 11px;
+  font-size: 13.5px;
+}
+
+@media (max-width: 768px) {
+  .timeline-steps { grid-template-columns: 1fr 1fr; }
+}

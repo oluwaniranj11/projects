@@ -1,0 +1,21 @@
+@page "/Account/LoginWith2fa"
+@model AtelierVerve.Pages.Account.LoginWith2faModel
+@{
+    ViewData["Title"] = "Two-Factor Verification";
+}
+
+<div class="auth-wrap">
+    <div class="panel">
+        <span class="eyebrow" style="color:var(--terracotta);">Security Verification</span>
+        <h1 style="font-family:var(--serif);font-size:32px;font-weight:400;margin:0 0 18px;">Enter 2FA Code</h1>
+        <form method="post">
+            <input type="hidden" asp-for="RememberMe" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+            <div class="field">
+                <label asp-for="TwoFactorCode">6-Digit Authenticator Code</label>
+                <input asp-for="TwoFactorCode" class="input-control" autocomplete="off" autofocus />
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Verify &amp; Sign In</button>
+        </form>
+    </div>
+</div>

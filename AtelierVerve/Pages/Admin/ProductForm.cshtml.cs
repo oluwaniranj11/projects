@@ -15,12 +15,14 @@ public class ProductFormModel : PageModel
     private readonly ApplicationDbContext _db;
     private readonly IWebHostEnvironment _env;
     private readonly PermissionService _permissions;
+    private readonly AuditService _audit;
 
-    public ProductFormModel(ApplicationDbContext db, IWebHostEnvironment env, PermissionService permissions)
+    public ProductFormModel(ApplicationDbContext db, IWebHostEnvironment env, PermissionService permissions, AuditService audit)
     {
         _db = db;
         _env = env;
         _permissions = permissions;
+        _audit = audit;
     }
 
     [BindProperty]
@@ -55,7 +57,23 @@ public class ProductFormModel : PageModel
         public decimal? CompareAtPrice { get; set; }
 
         [Range(0, 100000)]
-        [Display(Name = "Stock Quantity")]
+        [Display(Name = "Cost Price (COGS)")]
+        public decimal CostPrice { get; set; } = 100m;
+
+        [Range(0, 10000)]
+        [Display(Name = "Packaging Cost")]
+        public decimal PackagingCost { get; set; } = 4.00m;
+
+        [Range(0, 50)]
+        [Display(Name = "Gateway Fee (%)")]
+        public decimal PaymentFeePercent { get; set; } = 2.90m;
+
+        [Range(0, 90)]
+        [Display(Name = "Target Min Margin (%)")]
+        public decimal TargetMinMarginPercent { get; set; } = 20.00m;
+
+        [Range(0, 100000)]
+        [Display(Name = "Total Stock Quantity")]
         public int StockQuantity { get; set; } = 15;
 
         [Display(Name = "Short Summary")]
@@ -91,7 +109,7 @@ public class ProductFormModel : PageModel
 
         if (id.HasValue)
         {
-            var prod = await _db.Products.FindAsync(id.Value);
+            var prod = await _db.Products.Include(p => p.Variants).FirstOrDefaultAsync(p => p.Id == id.Value);
             if (prod is null) return NotFound();
 
             Input = new ProductInput
@@ -103,6 +121,10 @@ public class ProductFormModel : PageModel
                 CategoryId = prod.CategoryId,
                 Price = prod.Price,
                 CompareAtPrice = prod.CompareAtPrice,
+                CostPrice = prod.CostPrice,
+                PackagingCost = prod.PackagingCost,
+                PaymentFeePercent = prod.PaymentFeePercent,
+                TargetMinMarginPercent = prod.TargetMinMarginPercent,
                 StockQuantity = prod.StockQuantity,
                 ShortDescription = prod.ShortDescription,
                 Description = prod.Description,
@@ -150,9 +172,10 @@ public class ProductFormModel : PageModel
             ? Slugify(Input.Name)
             : Slugify(Input.Slug);
 
+        Models.Product entity;
         if (Input.Id == 0)
         {
-            var entity = new Models.Product
+            entity = new Models.Product
             {
                 Name = Input.Name.Trim(),
                 Slug = slug,
@@ -160,6 +183,10 @@ public class ProductFormModel : PageModel
                 CategoryId = Input.CategoryId,
                 Price = Input.Price,
                 CompareAtPrice = Input.CompareAtPrice,
+                CostPrice = Input.CostPrice,
+                PackagingCost = Input.PackagingCost,
+                PaymentFeePercent = Input.PaymentFeePercent,
+                TargetMinMarginPercent = Input.TargetMinMarginPercent,
                 StockQuantity = Input.StockQuantity,
                 ShortDescription = Input.ShortDescription.Trim(),
                 Description = Input.Description.Trim(),
@@ -171,12 +198,15 @@ public class ProductFormModel : PageModel
                 IsFeatured = Input.IsFeatured,
                 IsActive = Input.IsActive
             };
+            SyncVariants(entity, Input.AvailableSizes, Input.StockQuantity);
             _db.Products.Add(entity);
+            await _db.SaveChangesAsync();
+            await _audit.LogAsync(User, "CreateProduct", "Product", entity.Sku, $"Created {entity.Name} (${entity.Price:N2})");
         }
         else
         {
-            var entity = await _db.Products.FindAsync(Input.Id);
-            if (entity is null) return NotFound();
+            entity = await _db.Products.Include(p => p.Variants).FirstOrDefaultAsync(p => p.Id == Input.Id)
+                ?? throw new InvalidOperationException("Product not found.");
 
             entity.Name = Input.Name.Trim();
             entity.Slug = slug;
@@ -184,6 +214,10 @@ public class ProductFormModel : PageModel
             entity.CategoryId = Input.CategoryId;
             entity.Price = Input.Price;
             entity.CompareAtPrice = Input.CompareAtPrice;
+            entity.CostPrice = Input.CostPrice;
+            entity.PackagingCost = Input.PackagingCost;
+            entity.PaymentFeePercent = Input.PaymentFeePercent;
+            entity.TargetMinMarginPercent = Input.TargetMinMarginPercent;
             entity.StockQuantity = Input.StockQuantity;
             entity.ShortDescription = Input.ShortDescription.Trim();
             entity.Description = Input.Description.Trim();
@@ -194,10 +228,46 @@ public class ProductFormModel : PageModel
             entity.ImageUrl = imageUrl;
             entity.IsFeatured = Input.IsFeatured;
             entity.IsActive = Input.IsActive;
+
+            SyncVariants(entity, Input.AvailableSizes, Input.StockQuantity);
+            await _db.SaveChangesAsync();
+            await _audit.LogAsync(User, "EditProduct", "Product", entity.Sku, $"Updated {entity.Name} (${entity.Price:N2}, Stock={entity.StockQuantity})");
         }
 
-        await _db.SaveChangesAsync();
         return RedirectToPage("/Admin/Products");
+    }
+
+    private static void SyncVariants(Models.Product entity, string rawSizes, int totalStock)
+    {
+        var sizes = rawSizes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (sizes.Length == 0) sizes = new[] { "One Size" };
+
+        entity.Variants.RemoveAll(v => !sizes.Contains(v.Size, StringComparer.OrdinalIgnoreCase));
+
+        var baseQty = totalStock / sizes.Length;
+        var rem = totalStock % sizes.Length;
+
+        for (var i = 0; i < sizes.Length; i++)
+        {
+            var qty = baseQty + (i < rem ? 1 : 0);
+            var existing = entity.Variants.FirstOrDefault(v => v.Size.Equals(sizes[i], StringComparison.OrdinalIgnoreCase));
+            if (existing is null)
+            {
+                entity.Variants.Add(new ProductVariant
+                {
+                    Size = sizes[i],
+                    Sku = $"{entity.Sku}-{sizes[i].Replace(" ", "").ToUpperInvariant()}",
+                    StockQuantity = qty
+                });
+            }
+            else
+            {
+                existing.StockQuantity = qty;
+                existing.Version++;
+            }
+        }
     }
 
     private async Task LoadCategoriesAsync()

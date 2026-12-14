@@ -1,0 +1,123 @@
+@page "/Vendor/Register"
+@model AtelierVerve.Pages.Vendor.RegisterModel
+@{
+    ViewData["Title"] = "Become a Verified Vendor / Agent";
+}
+
+<div class="container" style="max-width:860px;padding-bottom:80px;">
+    <div class="page-header">
+        <span class="eyebrow" style="color:var(--terracotta);">Partner &amp; Supplier Onboarding</span>
+        <h1>Vendor, Industry &amp; Agent KYB Registration</h1>
+        <p style="color:var(--ink-muted);margin:8px 0 0;">
+            Strictly for Businesses, Manufacturers &amp; Distributors who own inventory.
+            Want to earn commissions without owning stock? <a asp-page="/Agents/Register" style="text-decoration:underline;font-weight:600;">Join Sales Agents (JForce) &rarr;</a>
+        </p>
+    </div>
+
+    <div class="timeline-steps" style="margin-bottom:24px;">
+        <div class="timeline-step done"><span>1</span><strong>Business KYB</strong></div>
+        <div class="timeline-step"><span>2</span><strong>2FA Security</strong></div>
+        <div class="timeline-step"><span>3</span><strong>Compliance Review</strong></div>
+        <div class="timeline-step"><span>4</span><strong>Seller Center</strong></div>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="panel">
+        <partial name="_SocialAuthButtons" model='"Vendor"' />
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+        <h3>1. Representative Account &amp; Security</h3>
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.FullName"></label>
+                <input asp-for="Input.FullName" class="input-control" />
+                <span asp-validation-for="Input.FullName" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Email"></label>
+                <input asp-for="Input.Email" class="input-control" />
+                <span asp-validation-for="Input.Email" class="text-danger"></span>
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.Password"></label>
+                <input asp-for="Input.Password" class="input-control" />
+                <span asp-validation-for="Input.Password" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.ContactPhone"></label>
+                <input asp-for="Input.ContactPhone" class="input-control" placeholder="+234 800 000 0000" />
+                <span asp-validation-for="Input.ContactPhone" class="text-danger"></span>
+            </div>
+        </div>
+
+        <h3 style="margin-top:24px;">2. Business / Industry KYB Details</h3>
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.BusinessName"></label>
+                <input asp-for="Input.BusinessName" class="input-control" />
+                <span asp-validation-for="Input.BusinessName" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.VendorType">Business / Industry Type</label>
+                <select asp-for="Input.VendorType" class="select-control">
+                    <option value="RetailVendor">Retail Brand / Store</option>
+                    <option value="Manufacturer">Manufacturer / Factory</option>
+                    <option value="Distributor">Wholesale Distributor</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.RegistrationNumber"></label>
+                <input asp-for="Input.RegistrationNumber" class="input-control" placeholder="RC-1029384 / EIN" />
+                <span asp-validation-for="Input.RegistrationNumber" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.TaxId"></label>
+                <input asp-for="Input.TaxId" class="input-control" />
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.WarehouseCity"></label>
+                <input asp-for="Input.WarehouseCity" class="input-control" />
+                <span asp-validation-for="Input.WarehouseCity" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.WarehouseCountry"></label>
+                <input asp-for="Input.WarehouseCountry" class="input-control" />
+                <span asp-validation-for="Input.WarehouseCountry" class="text-danger"></span>
+            </div>
+        </div>
+
+        <h3 style="margin-top:24px;">3. Payout Bank &amp; Verification Document</h3>
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.BankName"></label>
+                <input asp-for="Input.BankName" class="input-control" />
+            </div>
+            <div class="field">
+                <label asp-for="Input.BankAccountName"></label>
+                <input asp-for="Input.BankAccountName" class="input-control" />
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.BankAccountLast4"></label>
+                <input asp-for="Input.BankAccountLast4" maxlength="4" class="input-control" placeholder="4821" />
+                <span asp-validation-for="Input.BankAccountLast4" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label for="KybDocument">Business Certificate / Govt ID (Stored Privately)</label>
+                <input id="KybDocument" name="KybDocument" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" class="input-control" required />
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="margin-top:10px;">Submit KYB Application</button>
+    </form>
+</div>

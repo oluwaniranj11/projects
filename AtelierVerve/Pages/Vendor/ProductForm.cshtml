@@ -1,0 +1,98 @@
+@page "/Vendor/Products/Form/{id:int?}"
+@model AtelierVerve.Pages.Vendor.ProductFormModel
+@{
+    ViewData["Title"] = Model.Input.Id > 0 ? "Edit Vendor Piece" : "New Vendor Piece";
+}
+
+<div class="container" style="max-width:820px;padding-bottom:80px;">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;">
+        <div>
+            <span class="eyebrow" style="color:var(--terracotta);">Vendor Catalog</span>
+            <h1>@(Model.Input.Id > 0 ? "Edit Piece" : "List New Piece")</h1>
+        </div>
+        <a asp-page="/Vendor/Index" class="btn btn-outline btn-sm">&larr; Back to Portal</a>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="panel">
+        <input type="hidden" asp-for="Input.Id" />
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.Name"></label>
+                <input asp-for="Input.Name" class="input-control" />
+            </div>
+            <div class="field">
+                <label asp-for="Input.Sku"></label>
+                <input asp-for="Input.Sku" class="input-control" />
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.CategoryId">Category</label>
+                <select asp-for="Input.CategoryId" asp-items="Model.CategoryOptions" class="select-control"></select>
+            </div>
+            <div class="field">
+                <label asp-for="Input.AvailableSizes">Sizes</label>
+                <input asp-for="Input.AvailableSizes" class="input-control" />
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.Price">Selling Price ($)</label>
+                <input asp-for="Input.Price" class="input-control" step="0.01" />
+            </div>
+            <div class="field">
+                <label asp-for="Input.CostPrice">Your Cost Price ($)</label>
+                <input asp-for="Input.CostPrice" class="input-control" step="0.01" />
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.TargetMinMarginPercent">Target Min Margin (%)</label>
+                <input asp-for="Input.TargetMinMarginPercent" class="input-control" step="0.5" />
+            </div>
+            <div class="field">
+                <label asp-for="Input.StockQuantity">Total Stock</label>
+                <input asp-for="Input.StockQuantity" class="input-control" />
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.ColorName">Color</label>
+                <input asp-for="Input.ColorName" class="input-control" />
+            </div>
+            <div class="field">
+                <label asp-for="Input.Material">Material</label>
+                <input asp-for="Input.Material" class="input-control" />
+            </div>
+        </div>
+
+        <div class="field">
+            <label asp-for="Input.ShortDescription">Summary</label>
+            <input asp-for="Input.ShortDescription" class="input-control" />
+        </div>
+
+        <div class="field">
+            <label asp-for="Input.Description">Full Description</label>
+            <textarea asp-for="Input.Description" rows="3" class="input-control"></textarea>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.ImageUrl">Image URL</label>
+                <input asp-for="Input.ImageUrl" class="input-control" />
+            </div>
+            <div class="field">
+                <label asp-for="ImageUpload">Or Upload Image</label>
+                <input asp-for="ImageUpload" type="file" accept=".jpg,.jpeg,.png,.webp,.svg" class="input-control" />
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save Vendor Piece</button>
+    </form>
+</div>

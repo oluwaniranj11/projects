@@ -25,6 +25,7 @@ public class IndexModel : PageModel
 
         FeaturedProducts = await _db.Products
             .Include(p => p.Category)
+            .Include(p => p.Variants)
             .Where(p => p.IsActive && p.IsFeatured)
             .OrderByDescending(p => p.CreatedAt)
             .Take(8)

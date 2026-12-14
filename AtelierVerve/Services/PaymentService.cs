@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AtelierVerve.Models;
@@ -155,5 +156,40 @@ public class PaymentService
         }
 
         return false;
+    }
+
+    public bool VerifyStripeWebhookSignature(string payload, string signatureHeader)
+    {
+        var secret = _config["Payments:Stripe:WebhookSecret"];
+        if (string.IsNullOrWhiteSpace(secret) || string.IsNullOrWhiteSpace(signatureHeader))
+            return false;
+
+        string? timestamp = null;
+        string? sigV1 = null;
+        foreach (var part in signatureHeader.Split(',', StringSplitOptions.TrimEntries))
+        {
+            if (part.StartsWith("t=")) timestamp = part[2..];
+            else if (part.StartsWith("v1=")) sigV1 = part[3..];
+        }
+        if (string.IsNullOrEmpty(timestamp) || string.IsNullOrEmpty(sigV1))
+            return false;
+
+        var signedPayload = $"{timestamp}.{payload}";
+        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
+        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(signedPayload));
+        var computed = Convert.ToHexString(hash).ToLowerInvariant();
+        return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(computed), Encoding.UTF8.GetBytes(sigV1.ToLowerInvariant()));
+    }
+
+    public bool VerifyPaystackWebhookSignature(string payload, string signatureHeader)
+    {
+        var secret = _config["Payments:Paystack:SecretKey"];
+        if (string.IsNullOrWhiteSpace(secret) || string.IsNullOrWhiteSpace(signatureHeader))
+            return false;
+
+        using var hmac = new HMACSHA512(Encoding.UTF8.GetBytes(secret));
+        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(payload));
+        var computed = Convert.ToHexString(hash).ToLowerInvariant();
+        return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(computed), Encoding.UTF8.GetBytes(signatureHeader.Trim().ToLowerInvariant()));
     }
 }

@@ -1,0 +1,128 @@
+@page "/Account/CompleteOnboarding"
+@model AtelierVerve.Pages.Account.CompleteOnboardingModel
+@{
+    ViewData["Title"] = $"Complete {Model.Role} Onboarding";
+}
+
+<div class="container" style="max-width:780px;padding-bottom:80px;">
+    <div class="page-header">
+        <span class="eyebrow" style="color:var(--terracotta);">@Model.Provider Sign-In Verified &middot; Step 2</span>
+        <h1>
+            @(Model.Role == "Vendor" ? "Complete Business & KYB Verification" :
+              Model.Role == "Agent" ? "Complete Sales Agent Payout & ID" :
+              "Complete Your Shipping Profile")
+        </h1>
+        <p style="color:var(--ink-muted);margin:8px 0 0;">
+            @(Model.Role == "Vendor" ? "Strict KYB verification is required before your business can publish inventory and receive escrow payouts." :
+              Model.Role == "Agent" ? "Provide your WhatsApp contact and payout bank details to generate commissions." :
+              "Add your default delivery address for 1-click checkout (you can update this anytime).")
+        </p>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="panel">
+        <input type="hidden" asp-for="Role" />
+        <input type="hidden" asp-for="Provider" />
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.FullName">Full Name</label>
+                <input asp-for="Input.FullName" class="input-control" />
+            </div>
+            <div class="field">
+                <label asp-for="Input.PhoneNumber">@(Model.Role == "Agent" ? "WhatsApp / Phone Number *" : "Phone Number")</label>
+                <input asp-for="Input.PhoneNumber" class="input-control" placeholder="+234 800 000 0000" />
+                <span asp-validation-for="Input.PhoneNumber" class="text-danger"></span>
+            </div>
+        </div>
+
+        @if (Model.Role == "Customer")
+        {
+            <div class="field">
+                <label asp-for="Input.ShippingAddress">Default Shipping Address</label>
+                <input asp-for="Input.ShippingAddress" class="input-control" placeholder="42 Mercer Street, Apt 4B" />
+            </div>
+            <div class="form-grid-2">
+                <div class="field">
+                    <label asp-for="Input.City">City</label>
+                    <input asp-for="Input.City" class="input-control" />
+                </div>
+                <div class="field">
+                    <label asp-for="Input.Country">Country</label>
+                    <input asp-for="Input.Country" class="input-control" />
+                </div>
+            </div>
+        }
+        else
+        {
+            @if (Model.Role == "Vendor")
+            {
+                <h3 style="margin-top:16px;">Business / Industry Details (Strict KYB)</h3>
+                <div class="form-grid-2">
+                    <div class="field">
+                        <label asp-for="Input.BusinessName">Legal Business Name *</label>
+                        <input asp-for="Input.BusinessName" class="input-control" />
+                        <span asp-validation-for="Input.BusinessName" class="text-danger"></span>
+                    </div>
+                    <div class="field">
+                        <label asp-for="Input.VendorType">Business Type</label>
+                        <select asp-for="Input.VendorType" class="select-control">
+                            <option value="RetailVendor">Retail Brand / Store</option>
+                            <option value="Manufacturer">Manufacturer / Factory</option>
+                            <option value="Distributor">Wholesale Distributor</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-grid-2">
+                    <div class="field">
+                        <label asp-for="Input.RegistrationNumber">Registration No. (CAC / EIN / VAT) *</label>
+                        <input asp-for="Input.RegistrationNumber" class="input-control" />
+                        <span asp-validation-for="Input.RegistrationNumber" class="text-danger"></span>
+                    </div>
+                    <div class="field">
+                        <label asp-for="Input.TaxId">Tax ID (optional)</label>
+                        <input asp-for="Input.TaxId" class="input-control" />
+                    </div>
+                </div>
+            }
+
+            <div class="form-grid-2">
+                <div class="field">
+                    <label asp-for="Input.City">@(Model.Role == "Vendor" ? "Warehouse City *" : "City *")</label>
+                    <input asp-for="Input.City" class="input-control" />
+                    <span asp-validation-for="Input.City" class="text-danger"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Input.Country">Country *</label>
+                    <input asp-for="Input.Country" class="input-control" />
+                </div>
+            </div>
+
+            <h3 style="margin-top:16px;">Payout Bank &amp; Verification Document</h3>
+            <div class="form-grid-2">
+                <div class="field">
+                    <label asp-for="Input.BankName">Payout Bank Name *</label>
+                    <input asp-for="Input.BankName" class="input-control" />
+                </div>
+                <div class="field">
+                    <label asp-for="Input.BankAccountName">Account Holder Name *</label>
+                    <input asp-for="Input.BankAccountName" class="input-control" />
+                </div>
+            </div>
+            <div class="form-grid-2">
+                <div class="field">
+                    <label asp-for="Input.BankAccountLast4">Account Last 4 Digits *</label>
+                    <input asp-for="Input.BankAccountLast4" maxlength="4" class="input-control" />
+                </div>
+                <div class="field">
+                    <label for="DocumentFile">
+                        @(Model.Role == "Vendor" ? "Business Certificate / Govt ID * (Mandatory)" : "Govt ID (Optional now, required for payout)")
+                    </label>
+                    <input id="DocumentFile" name="DocumentFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" class="input-control" />
+                </div>
+            </div>
+        }
+
+        <button type="submit" class="btn btn-primary" style="margin-top:10px;">Save &amp; Continue &rarr;</button>
+    </form>
+</div>

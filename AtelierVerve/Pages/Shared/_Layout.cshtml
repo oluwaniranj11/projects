@@ -6,6 +6,8 @@
     var initialCart = await CartService.GetCartAsync();
     var currentUser = SignInManager.IsSignedIn(User) ? await UserManager.GetUserAsync(User) : null;
     var isStaff = User.IsInRole("SuperAdmin") || User.IsInRole("Admin") || User.IsInRole("Manager");
+    var isVendor = User.IsInRole("Vendor");
+    var isAgent = User.IsInRole("Agent");
     var canUsersOrRoles = SignInManager.IsSignedIn(User) && (
         await PermissionService.HasPermissionAsync(User, AppPermissions.UsersManage) ||
         await PermissionService.HasPermissionAsync(User, AppPermissions.RolesManagePermissions));
@@ -61,7 +63,20 @@
                                 <strong>@currentUser?.FullName</strong>
                                 <small>@currentUser?.Email</small>
                             </div>
+                            <a asp-page="/Account/Dashboard">My Dashboard</a>
                             <a asp-page="/Orders/Index">Order History</a>
+                            <a asp-page="/Wishlist/Index">Saved Wishlist</a>
+                            <a asp-page="/Account/Profile">Profile &amp; Address</a>
+                            <a asp-page="/Account/Security">Security (2FA)</a>
+                            <a asp-page="/Orders/Track">Track an Order</a>
+                            @if (isVendor)
+                            {
+                                <a asp-page="/Vendor/Index" class="admin-link">Business Seller Center</a>
+                            }
+                            @if (isAgent)
+                            {
+                                <a asp-page="/Agents/Index" class="admin-link">Sales Agent Hub</a>
+                            }
                             @if (isStaff)
                             {
                                 <a asp-page="/Admin/Index" class="admin-link">Admin Studio</a>
@@ -123,9 +138,21 @@
         </div>
 
         <div class="drawer-footer" id="cartDrawerFooter">
+            <div style="display:flex;gap:6px;margin-bottom:10px;">
+                <input type="text" id="drawerPromoInput" class="input-control" placeholder="Promo code (ATELIER10)" style="padding:8px 10px;font-size:12.5px;" />
+                <button type="button" id="drawerPromoApplyBtn" class="btn btn-outline btn-sm">Apply</button>
+            </div>
+            <div id="drawerPromoBadge" style="display:none;justify-content:space-between;align-items:center;font-size:12px;color:var(--success);margin-bottom:8px;">
+                <span id="drawerPromoText"></span>
+                <button type="button" id="drawerPromoRemoveBtn" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:11.5px;">Remove</button>
+            </div>
             <div class="drawer-row">
                 <span>Subtotal</span>
                 <strong id="drawerSubtotal">$@initialCart.Subtotal.ToString("N2")</strong>
+            </div>
+            <div class="drawer-row" id="drawerDiscountRow" style="display:none;color:var(--success);font-size:13.5px;">
+                <span>Promo Savings</span>
+                <strong id="drawerDiscountAmt">-$0.00</strong>
             </div>
             <p class="drawer-note">Shipping and estimated taxes calculated at checkout.</p>
             <div class="drawer-actions">
@@ -136,6 +163,42 @@
     </aside>
 
     <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Atelier AI Concierge (Strictly Website-Scoped) -->
+    <button type="button" class="ai-launcher" id="aiLauncherBtn" aria-label="Open Atelier AI Concierge">
+        <span>Atelier AI</span>
+    </button>
+    <aside class="ai-panel" id="aiPanel" aria-hidden="true">
+        <div class="ai-header">
+            <div>
+                <strong>Atelier Verve Concierge</strong>
+                <small>Store &amp; Order Assistant</small>
+            </div>
+            <button type="button" class="close-btn" id="aiCloseBtn" aria-label="Close assistant" style="color:#FAF8F5;">&times;</button>
+        </div>
+        <div class="ai-messages" id="aiMessages">
+            <div class="ai-msg bot">
+                <p>Welcome to Atelier Verve. Ask me about coats, knitwear, sizing in stock, promo codes, shipping, or order status.</p>
+                <div class="ai-chips">
+                    <button type="button" data-ai-chip="Show outerwear under $500">Outerwear &lt; $500</button>
+                    <button type="button" data-ai-chip="What promo codes are active?">Promo codes</button>
+                    <button type="button" data-ai-chip="What is your shipping and return policy?">Shipping &amp; returns</button>
+                </div>
+            </div>
+        </div>
+        <form class="ai-input-row" id="aiForm" style="flex-direction:column;gap:6px;">
+            <div id="aiAttachPreview" style="display:none;font-size:11.5px;color:var(--terracotta);justify-content:space-between;align-items:center;">
+                <span id="aiAttachName"></span>
+                <button type="button" id="aiAttachClear" style="background:none;border:none;cursor:pointer;color:var(--danger);font-size:12px;">&times;</button>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;width:100%;">
+                <input type="file" id="aiFileInput" accept=".jpg,.jpeg,.png,.webp,.svg,.pdf" style="display:none;" />
+                <button type="button" id="aiAttachBtn" class="btn btn-outline btn-sm" style="padding:8px 10px;" title="Attach image or file">&#128206;</button>
+                <input type="text" id="aiInput" placeholder="Chat naturally, ask for actions, or attach a photo..." autocomplete="off" style="flex:1;" />
+                <button type="submit" class="btn btn-primary btn-sm">Send</button>
+            </div>
+        </form>
+    </aside>
 
     <footer class="site-footer">
         <div class="container footer-grid">
@@ -157,9 +220,13 @@
                 <h4>Client Services</h4>
                 <ul>
                     <li><a asp-page="/Orders/Index">Order History</a></li>
+                    <li><a asp-page="/Orders/Track">Track Order</a></li>
+                    <li><a asp-page="/Wishlist/Index">Saved Wishlist</a></li>
                     <li><a asp-page="/Cart/Index">Shopping Bag</a></li>
+                    <li><a asp-page="/Vendor/Register">Business Seller Center</a></li>
+                    <li><a asp-page="/Agents/Register">Sales Agents (JForce)</a></li>
+                    <li><a href="/swagger" target="_blank">Swagger API Docs</a></li>
                     <li><a asp-page="/Account/Login">Client Sign In</a></li>
-                    <li><a asp-page="/Account/Register">Create Account</a></li>
                 </ul>
             </div>
             <div>

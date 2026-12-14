@@ -1,0 +1,45 @@
+@page "/Account/VerifyEmail"
+@model AtelierVerve.Pages.Account.VerifyEmailModel
+@{
+    ViewData["Title"] = "Verify Email (OTP)";
+}
+
+<div class="auth-wrap">
+    <div class="panel">
+        <span class="eyebrow" style="color:var(--terracotta);">Email Confirmation</span>
+        <h1 style="font-family:var(--serif);font-size:34px;font-weight:400;margin:0 0 10px;">Enter Verification Code</h1>
+        <p style="color:var(--ink-muted);font-size:13.5px;margin:0 0 18px;">
+            We sent a 6-digit OTP to <strong>@Model.Email</strong>. It expires in 10 minutes.
+        </p>
+
+        @if (!string.IsNullOrEmpty(Model.StatusMessage))
+        {
+            <div class="alert alert-success">@Model.StatusMessage</div>
+        }
+
+        @if (!string.IsNullOrEmpty(Model.DevPreviewOtp))
+        {
+            <div class="alert" style="background:var(--surface);font-size:12.5px;">
+                <strong>Local Test Inbox (SMTP not configured):</strong> Your 6-digit OTP is <code>@Model.DevPreviewOtp</code> (also logged in Email Outbox).
+            </div>
+        }
+
+        <form method="post" asp-page-handler="Verify">
+            <input type="hidden" asp-for="Email" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+            <div class="field">
+                <label asp-for="OtpCode">6-Digit OTP Code</label>
+                <input asp-for="OtpCode" maxlength="6" class="input-control" placeholder="123456" autocomplete="one-time-code" autofocus style="font-size:20px;letter-spacing:0.22em;text-align:center;" />
+                <span asp-validation-for="OtpCode" class="text-danger"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">Verify &amp; Activate Account</button>
+        </form>
+
+        <form method="post" asp-page-handler="Resend" style="margin-top:12px;">
+            <input type="hidden" asp-for="Email" />
+            <button type="submit" class="btn btn-outline btn-full btn-sm">Resend New OTP</button>
+        </form>
+    </div>
+</div>

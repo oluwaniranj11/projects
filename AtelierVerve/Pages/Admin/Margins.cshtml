@@ -1,0 +1,135 @@
+@page "/Admin/Margins"
+@model AtelierVerve.Pages.Admin.MarginsModel
+@{
+    ViewData["Title"] = "Profit & Voucher Intelligence";
+}
+
+<div class="container" style="padding-bottom:80px;">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+        <div>
+            <span class="eyebrow" style="color:var(--terracotta);">Profit, Promo &amp; Quality Agent</span>
+            <h1>Margin &amp; Voucher Intelligence</h1>
+        </div>
+        <div style="display:flex;gap:8px;">
+            <a asp-page="/Admin/Discounts" class="btn btn-outline btn-sm">Promo Codes</a>
+            <a asp-page="/Admin/Index" class="btn btn-outline btn-sm">&larr; Dashboard</a>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <div class="alert alert-success">@Model.StatusMessage</div>
+    }
+
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-label">Realized Net Profit</div>
+            <div class="kpi-value" style="color:var(--success);">$@Model.TotalNetProfit.ToString("N2")</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Promo Discount Leakage</div>
+            <div class="kpi-value" style="color:var(--terracotta);">$@Model.TotalPromoLeakage.ToString("N2")</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Free Shipping Subsidies</div>
+            <div class="kpi-value">$@Model.TotalShippingSubsidy.ToString("N2")</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Quality Hold SKUs</div>
+            <div class="kpi-value" style="color:@(Model.QualityFlagCount > 0 ? "var(--danger)" : "var(--ink)");">@Model.QualityFlagCount</div>
+        </div>
+    </div>
+
+    <div class="panel" style="margin-bottom:32px;background:var(--surface);">
+        <strong>How the Safe Voucher Agent Works:</strong>
+        <p style="margin:6px 0 0;font-size:13.5px;color:var(--ink-muted);">
+            For every piece, the agent solves <code>d_max = 1 - C / (P &times; (1 - fees - targetMargin))</code> and checks return/defect signals.
+            Any SKU with &ge;5% returns or &ge;2 defect reports is automatically placed on <strong>HoldQualityAudit</strong> so promos do not multiply return losses.
+        </p>
+    </div>
+
+    <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin-bottom:14px;">Per-SKU Safe Voucher &amp; Quality Matrix</h2>
+    <div style="overflow-x:auto;margin-bottom:44px;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Piece</th>
+                    <th>Price / Cost</th>
+                    <th>Net Margin</th>
+                    <th>Max Safe Voucher</th>
+                    <th>Break-Even</th>
+                    <th>Quality / Returns</th>
+                    <th>Agent Decision &amp; Advice</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var a in Model.ProductAnalyses)
+                {
+                    <tr>
+                        <td>
+                            <strong>@a.Name</strong>
+                            <div style="font-size:12px;color:var(--ink-muted);"><code>@a.Sku</code> &middot; @a.CategoryName</div>
+                        </td>
+                        <td>
+                            <div>$@a.SellingPrice.ToString("N2")</div>
+                            <div style="font-size:12px;color:var(--ink-muted);">Cost $@a.TotalUnitCost.ToString("N2")</div>
+                        </td>
+                        <td>
+                            <strong>$@a.FullPriceNetProfit.ToString("N2")</strong>
+                            <div style="font-size:12px;color:var(--ink-muted);">@a.FullPriceMarginPercent%</div>
+                        </td>
+                        <td><strong style="color:var(--success);">@a.MaxSafeVoucherPercent%</strong></td>
+                        <td>@a.BreakEvenVoucherPercent%</td>
+                        <td>
+                            <div>@a.AverageRating.ToString("0.0")&#9733; &middot; @a.ReturnRatePercent% ret</div>
+                            <form method="post" asp-page-handler="LogReturnOrDefect" style="display:flex;gap:4px;margin-top:4px;">
+                                <input type="hidden" name="productId" value="@a.ProductId" />
+                                <button type="submit" name="isDefect" value="false" class="btn btn-outline btn-sm" style="padding:3px 7px;font-size:10px;">+Return</button>
+                                <button type="submit" name="isDefect" value="true" class="btn btn-danger btn-sm" style="padding:3px 7px;font-size:10px;">+Defect</button>
+                            </form>
+                        </td>
+                        <td style="max-width:300px;">
+                            <span class="status-pill @(a.AdvisorStatus == "SafeToPromo" ? "status-Paid" : a.AdvisorStatus == "HoldQualityAudit" ? "status-Cancelled" : "status-Processing")">
+                                @a.AdvisorStatus
+                            </span>
+                            <div style="font-size:12px;color:var(--ink-muted);margin-top:5px;">@a.Recommendation</div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin-bottom:14px;">Micro-Decision Loss &amp; Profit Ledger</h2>
+    <div style="overflow-x:auto;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Order</th>
+                    <th>Piece</th>
+                    <th>Gross</th>
+                    <th>Promo Loss</th>
+                    <th>Ship Subsidy</th>
+                    <th>Fees + Cost</th>
+                    <th>Net Profit</th>
+                    <th>Agent Note</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var m in Model.RecentLedger)
+                {
+                    <tr>
+                        <td><strong>@m.OrderNumber</strong></td>
+                        <td>@m.ProductName (&times;@m.Quantity)</td>
+                        <td>$@m.GrossRevenue.ToString("N2")</td>
+                        <td style="color:@(m.PromoDiscountLoss > 0 ? "var(--terracotta)" : "inherit");">-$@m.PromoDiscountLoss.ToString("N2")</td>
+                        <td style="color:@(m.ShippingSubsidyLoss > 0 ? "var(--terracotta)" : "inherit");">-$@m.ShippingSubsidyLoss.ToString("N2")</td>
+                        <td>-$@((m.GatewayAndPlatformFees + m.TotalUnitCost).ToString("N2"))</td>
+                        <td><strong style="color:@(m.NetProfit < 0 ? "var(--danger)" : "var(--success)");">$@m.NetProfit.ToString("N2")</strong></td>
+                        <td style="font-size:12px;">@m.DecisionNote</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

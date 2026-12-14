@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Cryptography;
 using AtelierVerve.Models;
 using AtelierVerve.Services;
 using Microsoft.AspNetCore.Identity;
@@ -10,14 +11,12 @@ namespace AtelierVerve.Pages.Account;
 public class RegisterModel : PageModel
 {
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly SignInManager<ApplicationUser> _signInManager;
-    private readonly CartService _cart;
+    private readonly EmailService _emails;
 
-    public RegisterModel(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, CartService cart)
+    public RegisterModel(UserManager<ApplicationUser> userManager, EmailService emails)
     {
         _userManager = userManager;
-        _signInManager = signInManager;
-        _cart = cart;
+        _emails = emails;
     }
 
     [BindProperty]
@@ -47,21 +46,24 @@ public class RegisterModel : PageModel
         if (!ModelState.IsValid)
             return Page();
 
+        var otp = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
         var user = new ApplicationUser
         {
-            UserName = Input.Email,
-            Email = Input.Email,
-            FullName = Input.FullName,
-            EmailConfirmed = true
+            UserName = Input.Email.Trim(),
+            Email = Input.Email.Trim(),
+            FullName = Input.FullName.Trim(),
+            EmailConfirmed = false,
+            EmailOtpCode = otp,
+            EmailOtpExpiresAt = DateTime.UtcNow.AddMinutes(10),
+            EmailOtpAttempts = 0
         };
 
         var result = await _userManager.CreateAsync(user, Input.Password);
         if (result.Succeeded)
         {
             await _userManager.AddToRoleAsync(user, "Customer");
-            await _signInManager.SignInAsync(user, isPersistent: true);
-            await _cart.MergeGuestCartAsync(user.Id);
-            return RedirectToPage("/Index");
+            await _emails.SendOtpEmailAsync(user.Email!, user.FullName, otp);
+            return RedirectToPage("/Account/VerifyEmail", new { email = user.Email });
         }
 
         foreach (var err in result.Errors)

@@ -1,0 +1,157 @@
+@page "/Vendor"
+@model AtelierVerve.Pages.Vendor.IndexModel
+@{
+    ViewData["Title"] = "Vendor & Agent Studio";
+}
+
+<div class="container" style="padding-bottom:80px;">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;">
+        <div>
+            <span class="eyebrow" style="color:var(--terracotta);">Partner Operations</span>
+            <h1>@(Model.Vendor?.BusinessName ?? "Vendor Portal")</h1>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a asp-page="/Account/Security" asp-route-returnUrl="/Vendor" class="btn btn-outline btn-sm">2FA Security</a>
+            @if (Model.Vendor?.Status == VendorVerificationStatus.Approved)
+            {
+                <a asp-page="/Vendor/ProductForm" class="btn btn-primary btn-sm">+ List New Product</a>
+            }
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <div class="alert alert-success">@Model.StatusMessage</div>
+    }
+
+    @if (!Model.IsTwoFactorEnabled)
+    {
+        <div class="alert alert-danger">
+            <strong>Security Notice:</strong> Two-Factor Authentication (TOTP) is not yet enabled on this partner account.
+            <a asp-page="/Account/Security" asp-route-returnUrl="/Vendor" style="text-decoration:underline;font-weight:600;">Enable 2FA now &rarr;</a>
+        </div>
+    }
+
+    @if (Model.Vendor is null)
+    {
+        <div class="panel" style="text-align:center;padding:52px 24px;">
+            <h3>No Vendor Profile Linked</h3>
+            <p style="color:var(--ink-muted);margin-bottom:20px;">Register as a verified vendor, manufacturer, or agent to list products and earn via escrow.</p>
+            <a asp-page="/Vendor/Register" class="btn btn-primary btn-sm">Apply as Vendor / Agent</a>
+        </div>
+    }
+    else
+    {
+        @if (Model.Vendor.Status != VendorVerificationStatus.Approved)
+        {
+            <div class="alert alert-danger">
+                <strong>KYB Verification Status: @Model.Vendor.Status</strong> —
+                @(string.IsNullOrWhiteSpace(Model.Vendor.ReviewNotes) ? "Your business documents are under compliance review. Product listing unlocks upon approval." : Model.Vendor.ReviewNotes)
+            </div>
+        }
+
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-label">Held in Escrow</div>
+                <div class="kpi-value">$@Model.HeldEscrow.ToString("N2")</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Released Payouts</div>
+                <div class="kpi-value" style="color:var(--success);">$@Model.ReleasedPayouts.ToString("N2")</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">My Catalog SKUs</div>
+                <div class="kpi-value">@Model.MyProducts.Count</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Platform Commission</div>
+                <div class="kpi-value">@Model.Vendor.CommissionRatePercent.ToString("0.0")%</div>
+            </div>
+        </div>
+
+        <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin-bottom:14px;">My Products &amp; Safe Voucher Guidance</h2>
+        <div style="overflow-x:auto;margin-bottom:44px;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Piece</th>
+                        <th>Price / Cost</th>
+                        <th>Net Profit</th>
+                        <th>Safe Max Voucher</th>
+                        <th>Stock</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.MyProducts.Count == 0)
+                    {
+                        <tr><td colspan="6" style="color:var(--ink-muted);">You haven't listed any products yet.</td></tr>
+                    }
+                    @foreach (var (p, m) in Model.MyProducts)
+                    {
+                        <tr>
+                            <td>
+                                <strong>@p.Name</strong>
+                                <div style="font-size:12px;color:var(--ink-muted);"><code>@p.Sku</code> &middot; @p.Category?.Name</div>
+                            </td>
+                            <td>$@p.Price.ToString("N2") / <small>Cost $@m.TotalUnitCost.ToString("N2")</small></td>
+                            <td><strong style="color:var(--success);">$@m.FullPriceNetProfit.ToString("N2")</strong> (@m.FullPriceMarginPercent%)</td>
+                            <td><strong>@m.MaxSafeVoucherPercent%</strong></td>
+                            <td>@p.StockQuantity</td>
+                            <td>
+                                @if (Model.Vendor.Status == VendorVerificationStatus.Approved)
+                                {
+                                    <a asp-page="/Vendor/ProductForm" asp-route-id="@p.Id" class="btn btn-outline btn-sm">Edit</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin-bottom:14px;">My Sub-Orders &amp; Escrow Fulfillment</h2>
+        <div style="overflow-x:auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Order</th>
+                        <th>Gross</th>
+                        <th>Commission</th>
+                        <th>Net Payout</th>
+                        <th>Escrow</th>
+                        <th>Fulfillment</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.MySubOrders.Count == 0)
+                    {
+                        <tr><td colspan="6" style="color:var(--ink-muted);">No orders placed for your pieces yet.</td></tr>
+                    }
+                    @foreach (var vo in Model.MySubOrders)
+                    {
+                        <tr>
+                            <td><strong>@vo.OrderNumber</strong></td>
+                            <td>$@vo.GrossAmount.ToString("N2")</td>
+                            <td>-$@vo.PlatformCommission.ToString("N2")</td>
+                            <td><strong>$@vo.NetVendorPayout.ToString("N2")</strong></td>
+                            <td><span class="status-pill @(vo.EscrowStatus == EscrowStatus.Released ? "status-Paid" : "status-Processing")">@vo.EscrowStatus</span></td>
+                            <td>
+                                <form method="post" asp-page-handler="FulfillSubOrder" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                                    <input type="hidden" name="subOrderId" value="@vo.Id" />
+                                    <select name="status" class="select-control" style="padding:5px 8px;font-size:12px;width:auto;">
+                                        <option value="Processing" selected="@(vo.FulfillmentStatus == OrderStatus.Processing)">Processing</option>
+                                        <option value="Shipped" selected="@(vo.FulfillmentStatus == OrderStatus.Shipped)">Shipped</option>
+                                        <option value="Delivered" selected="@(vo.FulfillmentStatus == OrderStatus.Delivered)">Delivered</option>
+                                    </select>
+                                    <input type="text" name="trackingNumber" value="@vo.TrackingNumber" placeholder="Tracking #" class="input-control" style="width:115px;padding:5px 8px;font-size:12px;" />
+                                    <button type="submit" class="btn btn-outline btn-sm">Update</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

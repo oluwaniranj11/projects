@@ -1,0 +1,75 @@
+@page "/Admin/AuditLog"
+@model AtelierVerve.Pages.Admin.AuditLogModel
+@{
+    ViewData["Title"] = "Audit & Email Outbox";
+}
+
+<div class="container" style="padding-bottom:80px;">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+        <div>
+            <span class="eyebrow" style="color:var(--terracotta);">Governance &amp; Messaging</span>
+            <h1>Audit Trail &amp; Email Outbox</h1>
+        </div>
+        <a asp-page="/Admin/Index" class="btn btn-outline btn-sm">&larr; Dashboard</a>
+    </div>
+
+    <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin-bottom:14px;">Admin Audit Log</h2>
+    <div style="overflow-x:auto;margin-bottom:44px;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Timestamp (UTC)</th>
+                    <th>Actor</th>
+                    <th>Action</th>
+                    <th>Target</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Logs.Count == 0)
+                {
+                    <tr><td colspan="5" style="color:var(--ink-muted);">No admin changes recorded yet.</td></tr>
+                }
+                @foreach (var log in Model.Logs)
+                {
+                    <tr>
+                        <td>@log.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@log.ActorEmail</td>
+                        <td><strong>@log.Action</strong></td>
+                        <td>@log.EntityType @(log.EntityId is not null ? $"({log.EntityId})" : "")</td>
+                        <td>@log.Details</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin-bottom:14px;">Transactional Email Outbox (Zero-Cost Local Preview)</h2>
+    <div style="overflow-x:auto;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Recipient</th>
+                    <th>Subject</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Emails.Count == 0)
+                {
+                    <tr><td colspan="4" style="color:var(--ink-muted);">No emails queued yet. Place an order or mark an order shipped to generate one.</td></tr>
+                }
+                @foreach (var em in Model.Emails)
+                {
+                    <tr>
+                        <td>@em.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@em.ToEmail</td>
+                        <td><strong>@em.Subject</strong></td>
+                        <td><span class="status-pill @(em.Status == "Failed" ? "status-Cancelled" : "status-Paid")">@em.Status</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

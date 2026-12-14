@@ -2,16 +2,44 @@
 @model AtelierVerve.Pages.Checkout.ConfirmationModel
 @{
     ViewData["Title"] = $"Order {Model.Order.OrderNumber}";
+    var step = Model.Order.Status switch
+    {
+        OrderStatus.Paid => 1,
+        OrderStatus.Processing => 2,
+        OrderStatus.Shipped => 3,
+        OrderStatus.Delivered => 4,
+        _ => 0
+    };
 }
 
 <div class="container" style="max-width:860px;padding:56px 24px 88px;">
     <div class="panel">
         <span class="eyebrow" style="color:var(--success);">Order Confirmed</span>
         <h1 style="font-family:var(--serif);font-size:40px;font-weight:400;margin:0 0 8px;">Thank you, @Model.Order.CustomerName.</h1>
-        <p style="color:var(--ink-muted);margin:0 0 28px;">
+        <p style="color:var(--ink-muted);margin:0 0 24px;">
             Order <strong>@Model.Order.OrderNumber</strong> has been recorded via <strong>@Model.Order.PaymentProvider</strong>
             (Ref: <code>@(Model.Order.PaymentReference ?? "N/A")</code>).
         </p>
+
+        @if (Model.LayawayPlan is not null && Model.LayawayPlan.Status == InstallmentStatus.Active)
+        {
+            <div class="alert alert-success" style="margin-bottom:24px;">
+                <strong>Safe Layaway Plan Active:</strong>
+                $@Model.LayawayPlan.AmountPaid.ToString("N2") of $@Model.LayawayPlan.TotalAmount.ToString("N2") funded
+                (Milestone @Model.LayawayPlan.InstallmentsPaid of @Model.LayawayPlan.TotalInstallments).
+                <a asp-page="/Account/Dashboard" style="text-decoration:underline;font-weight:600;margin-left:6px;">Manage milestones in Dashboard &rarr;</a>
+            </div>
+        }
+
+        @if (Model.Order.Status != OrderStatus.Cancelled)
+        {
+            <div class="timeline-steps" style="margin-bottom:24px;">
+                <div class="timeline-step @(step >= 1 ? "done" : "")"><span>1</span><strong>Confirmed &amp; Paid</strong></div>
+                <div class="timeline-step @(step >= 2 ? "done" : "")"><span>2</span><strong>Atelier Prep</strong></div>
+                <div class="timeline-step @(step >= 3 ? "done" : "")"><span>3</span><strong>Dispatched</strong></div>
+                <div class="timeline-step @(step >= 4 ? "done" : "")"><span>4</span><strong>Delivered</strong></div>
+            </div>
+        }
 
         <div class="form-grid-2" style="padding:20px;background:var(--bg);border:1px solid var(--border);margin-bottom:28px;">
             <div>
@@ -27,6 +55,12 @@
                 <div style="margin-top:10px;font-size:13px;color:var(--ink-muted);">
                     Placed @Model.Order.CreatedAt.ToString("MMM dd, yyyy HH:mm") UTC
                 </div>
+                @if (!string.IsNullOrWhiteSpace(Model.Order.TrackingNumber))
+                {
+                    <div style="margin-top:8px;font-size:13px;">
+                        Tracking: <code>@Model.Order.TrackingNumber</code>
+                    </div>
+                }
             </div>
         </div>
 
@@ -59,6 +93,13 @@
 
         <div style="max-width:340px;margin-left:auto;">
             <div class="pdp-spec-row"><span>Subtotal</span><span>$@Model.Order.Subtotal.ToString("N2")</span></div>
+            @if (Model.Order.DiscountAmount > 0)
+            {
+                <div class="pdp-spec-row" style="color:var(--success);">
+                    <span>Promo (@Model.Order.DiscountCode)</span>
+                    <span>&minus;$@Model.Order.DiscountAmount.ToString("N2")</span>
+                </div>
+            }
             <div class="pdp-spec-row"><span>Shipping</span><span>@(Model.Order.ShippingCost == 0 ? "Complimentary" : $"${Model.Order.ShippingCost:N2}")</span></div>
             <div class="pdp-spec-row"><span>Tax</span><span>$@Model.Order.TaxAmount.ToString("N2")</span></div>
             <div class="pdp-spec-row" style="font-size:17px;border-bottom:none;"><strong>Total Paid</strong><strong>$@Model.Order.TotalAmount.ToString("N2")</strong></div>
@@ -66,9 +107,10 @@
 
         <div style="margin-top:28px;display:flex;gap:12px;flex-wrap:wrap;">
             <a asp-page="/Shop/Index" class="btn btn-primary">Continue Shopping</a>
+            <a asp-page="/Orders/Track" asp-route-orderNumber="@Model.Order.OrderNumber" asp-route-email="@Model.Order.CustomerEmail" class="btn btn-outline">Track Order</a>
             @if (User.Identity?.IsAuthenticated == true)
             {
-                <a asp-page="/Orders/Index" class="btn btn-outline">View Order History</a>
+                <a asp-page="/Orders/Index" class="btn btn-outline">Order History</a>
             }
         </div>
     </div>

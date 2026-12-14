@@ -1,0 +1,184 @@
+@page "/Admin/Vendors"
+@model AtelierVerve.Pages.Admin.VendorsModel
+@{
+    ViewData["Title"] = "Vendor KYB & Escrow";
+}
+
+<div class="container" style="padding-bottom:80px;">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+        <div>
+            <span class="eyebrow" style="color:var(--terracotta);">Supplier Compliance &amp; Escrow</span>
+            <h1>Vendor KYB &amp; Payouts</h1>
+        </div>
+        <a asp-page="/Admin/Index" class="btn btn-outline btn-sm">&larr; Dashboard</a>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <div class="alert alert-success">@Model.StatusMessage</div>
+    }
+
+    <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin-bottom:14px;">Vendor &amp; Agent KYB Queue</h2>
+    <div style="overflow-x:auto;margin-bottom:44px;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Business / Industry</th>
+                    <th>Reg &amp; Bank</th>
+                    <th>KYB Doc</th>
+                    <th>Status</th>
+                    <th>Compliance Decision</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var v in Model.Vendors)
+                {
+                    <tr>
+                        <td>
+                            <strong>@v.BusinessName</strong> (@v.VendorType)
+                            <div style="font-size:12px;color:var(--ink-muted);">@v.User?.Email &middot; @v.WarehouseCity, @v.WarehouseCountry</div>
+                            <div style="font-size:11.5px;color:var(--ink-muted);">@v.Products.Count SKUs &middot; @v.CommissionRatePercent% comm.</div>
+                        </td>
+                        <td>
+                            <div><code>@v.RegistrationNumber</code></div>
+                            <div style="font-size:12px;color:var(--ink-muted);">@v.BankName (•••• @v.BankAccountLast4)</div>
+                        </td>
+                        <td>
+                            @if (!string.IsNullOrEmpty(v.KybDocumentPath))
+                            {
+                                <a asp-page-handler="DownloadDoc" asp-route-vendorId="@v.Id" class="btn btn-outline btn-sm">Download Doc</a>
+                            }
+                            else
+                            {
+                                <span style="font-size:12px;color:var(--ink-muted);">Seeded</span>
+                            }
+                        </td>
+                        <td>
+                            <span class="status-pill @(v.Status == VendorVerificationStatus.Approved ? "status-Paid" : v.Status == VendorVerificationStatus.PendingReview ? "status-Processing" : "status-Cancelled")">
+                                @v.Status
+                            </span>
+                        </td>
+                        <td>
+                            <form method="post" asp-page-handler="Review" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                                <input type="hidden" name="vendorId" value="@v.Id" />
+                                <input type="text" name="reviewNotes" value="@v.ReviewNotes" placeholder="Compliance note..." class="input-control" style="width:140px;padding:5px 7px;font-size:12px;" />
+                                <button type="submit" name="decision" value="Approved" class="btn btn-primary btn-sm">Approve</button>
+                                <button type="submit" name="decision" value="Suspended" class="btn btn-danger btn-sm">Suspend</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin-bottom:14px;">Escrow Balances Pending Release</h2>
+    <div style="overflow-x:auto;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Order</th>
+                    <th>Vendor</th>
+                    <th>Gross / Net Payout</th>
+                    <th>Fulfillment</th>
+                    <th>Escrow</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.PendingEscrows.Count == 0)
+                {
+                    <tr><td colspan="6" style="color:var(--ink-muted);">All vendor escrow balances have been released.</td></tr>
+                }
+                @foreach (var vo in Model.PendingEscrows)
+                {
+                    <tr>
+                        <td><strong>@vo.OrderNumber</strong></td>
+                        <td>@vo.Vendor?.BusinessName</td>
+                        <td>$@vo.GrossAmount.ToString("N2") &rarr; <strong>$@vo.NetVendorPayout.ToString("N2")</strong></td>
+                        <td>@vo.FulfillmentStatus</td>
+                        <td><span class="status-pill status-Processing">@vo.EscrowStatus</span></td>
+                        <td>
+                            <form method="post" asp-page-handler="ReleaseEscrow">
+                                <input type="hidden" name="subOrderId" value="@vo.Id" />
+                                <button type="submit" class="btn btn-primary btn-sm">Release Payout</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin:36px 0 14px;">Sales Agents (JForce-Style)</h2>
+    <div style="overflow-x:auto;margin-bottom:36px;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Agent</th>
+                    <th>Code &amp; Bank</th>
+                    <th>Orders / Clicks</th>
+                    <th>Status</th>
+                    <th>Decision</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var ag in Model.Agents)
+                {
+                    <tr>
+                        <td>
+                            <strong>@ag.FullName</strong>
+                            <div style="font-size:12px;color:var(--ink-muted);">@ag.User?.Email &middot; @ag.City, @ag.Country</div>
+                        </td>
+                        <td>
+                            <code>@ag.AgentCode</code>
+                            <div style="font-size:12px;color:var(--ink-muted);">@ag.BankName (•••• @ag.BankAccountLast4)</div>
+                        </td>
+                        <td>@ag.CommissionOrders.Count orders &middot; @ag.TotalClicks clicks</td>
+                        <td><span class="status-pill @(ag.Status == AgentVerificationStatus.Approved ? "status-Paid" : "status-Processing")">@ag.Status</span></td>
+                        <td>
+                            <form method="post" asp-page-handler="ReviewAgent" style="display:flex;gap:6px;">
+                                <input type="hidden" name="agentId" value="@ag.Id" />
+                                <button type="submit" name="decision" value="Approved" class="btn btn-primary btn-sm">Approve</button>
+                                <button type="submit" name="decision" value="Suspended" class="btn btn-danger btn-sm">Suspend</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (Model.PendingAgentCommissions.Count > 0)
+    {
+        <h2 style="font-family:var(--serif);font-size:28px;font-weight:500;margin-bottom:14px;">Agent Commissions Pending Release</h2>
+        <div style="overflow-x:auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Order</th>
+                        <th>Agent</th>
+                        <th>Commission</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model.PendingAgentCommissions)
+                    {
+                        <tr>
+                            <td><strong>@c.OrderNumber</strong></td>
+                            <td>@c.Agent?.FullName (<code>@c.Agent?.AgentCode</code>)</td>
+                            <td><strong>$@c.CommissionAmount.ToString("N2")</strong></td>
+                            <td>
+                                <form method="post" asp-page-handler="ReleaseAgentCommission">
+                                    <input type="hidden" name="commissionId" value="@c.Id" />
+                                    <button type="submit" class="btn btn-primary btn-sm">Release Commission</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

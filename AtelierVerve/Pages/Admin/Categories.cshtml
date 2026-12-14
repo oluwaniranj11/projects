@@ -1,0 +1,85 @@
+@page "/Admin/Categories"
+@model AtelierVerve.Pages.Admin.CategoriesModel
+@{
+    ViewData["Title"] = "Categories";
+}
+
+<div class="container" style="padding-bottom:80px;">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+        <div>
+            <span class="eyebrow" style="color:var(--terracotta);">Merchandising</span>
+            <h1>Store Categories</h1>
+        </div>
+        <a asp-page="/Admin/Index" class="btn btn-outline btn-sm">&larr; Dashboard</a>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <div class="alert alert-success">@Model.StatusMessage</div>
+    }
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger">@Model.ErrorMessage</div>
+    }
+
+    <div class="checkout-grid" style="grid-template-columns:1.35fr 0.75fr;gap:28px;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Order</th>
+                    <th>Category</th>
+                    <th>Slug</th>
+                    <th>Products</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var c in Model.Categories)
+                {
+                    <tr>
+                        <td>@c.DisplayOrder</td>
+                        <td>
+                            <strong>@c.Name</strong>
+                            <div style="font-size:12px;color:var(--ink-muted);">@c.Description</div>
+                        </td>
+                        <td><code>@c.Slug</code></td>
+                        <td>@c.Products.Count</td>
+                        <td>
+                            @if (Model.CanDelete)
+                            {
+                                <form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete category @c.Name?');">
+                                    <input type="hidden" name="id" value="@c.Id" />
+                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @if (Model.CanEdit)
+        {
+            <form method="post" asp-page-handler="Create" class="panel">
+                <h3>New Category</h3>
+                <div class="field">
+                    <label asp-for="Input.Name"></label>
+                    <input asp-for="Input.Name" class="input-control" placeholder="Fragrance & Home" />
+                </div>
+                <div class="field">
+                    <label asp-for="Input.Slug"></label>
+                    <input asp-for="Input.Slug" class="input-control" placeholder="auto-generated if blank" />
+                </div>
+                <div class="field">
+                    <label asp-for="Input.Description"></label>
+                    <textarea asp-for="Input.Description" rows="3" class="input-control"></textarea>
+                </div>
+                <div class="field">
+                    <label asp-for="Input.DisplayOrder">Display Order</label>
+                    <input asp-for="Input.DisplayOrder" class="input-control" />
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Add Category</button>
+            </form>
+        }
+    </div>
+</div>

@@ -15,6 +15,13 @@
             <div class="panel">
                 <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
+                @if (Model.HasSavedAddress)
+                {
+                    <div class="alert alert-success">
+                        <strong>1-Click Address Pre-filled:</strong> Your saved shipping address has been loaded from your profile.
+                    </div>
+                }
+
                 <h2>1. Contact &amp; Shipping Address</h2>
                 <div class="form-grid-2">
                     <div class="field">
@@ -54,7 +61,31 @@
                     <span asp-validation-for="Input.Country" class="text-danger"></span>
                 </div>
 
-                <h2 style="margin-top:32px;">2. Payment Method</h2>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:20px;cursor:pointer;">
+                        <input asp-for="Input.SaveAsDefaultAddress" /> Save as my default 1-click shipping address
+                    </label>
+                }
+
+                <h2 style="margin-top:24px;">2. Payment Plan &amp; Method</h2>
+
+                <div class="form-grid-2" style="margin-bottom:16px;">
+                    <label class="payment-option selected" style="margin-bottom:0;" data-plan-opt>
+                        <input type="radio" asp-for="Input.PaymentPlan" value="Full" checked />
+                        <div>
+                            <strong>Pay in Full ($@Model.Cart.Total.ToString("N2"))</strong>
+                            <div style="font-size:12px;color:var(--ink-muted);">Immediate dispatch</div>
+                        </div>
+                    </label>
+                    <label class="payment-option" style="margin-bottom:0;" data-plan-opt>
+                        <input type="radio" asp-for="Input.PaymentPlan" value="Layaway3" disabled="@(User.Identity?.IsAuthenticated != true)" />
+                        <div>
+                            <strong>3-Milestone Safe Layaway @(User.Identity?.IsAuthenticated == true ? "" : "(Sign in)")</strong>
+                            <div style="font-size:12px;color:var(--ink-muted);">40% today ($@Math.Round(Model.Cart.Total * 0.40m, 2).ToString("N2")); ships at 100%</div>
+                        </div>
+                    </label>
+                </div>
 
                 <label class="payment-option selected" data-pay-opt>
                     <input type="radio" asp-for="Input.PaymentProvider" value="DemoCard" checked />
@@ -115,6 +146,13 @@
                     <span>Subtotal</span>
                     <span>$@Model.Cart.Subtotal.ToString("N2")</span>
                 </div>
+                @if (Model.Cart.DiscountAmount > 0)
+                {
+                    <div class="pdp-spec-row" style="color:var(--success);">
+                        <span>Promo (@Model.Cart.AppliedPromoCode)</span>
+                        <span>&minus;$@Model.Cart.DiscountAmount.ToString("N2")</span>
+                    </div>
+                }
                 <div class="pdp-spec-row">
                     <span>Express Shipping</span>
                     <span>@(Model.Cart.ShippingCost == 0 ? "Complimentary" : $"${Model.Cart.ShippingCost:N2}")</span>
@@ -138,15 +176,19 @@
 
 @section Scripts {
     <script>
-        document.querySelectorAll('[data-pay-opt]').forEach(opt => {
-            opt.addEventListener('click', () => {
-                const radio = opt.querySelector('input[type="radio"]');
-                if (radio && !radio.disabled) {
-                    document.querySelectorAll('[data-pay-opt]').forEach(o => o.classList.remove('selected'));
-                    opt.classList.add('selected');
-                    radio.checked = true;
-                }
+        function bindSelector(attr) {
+            document.querySelectorAll(`[${attr}]`).forEach(opt => {
+                opt.addEventListener('click', () => {
+                    const radio = opt.querySelector('input[type="radio"]');
+                    if (radio && !radio.disabled) {
+                        document.querySelectorAll(`[${attr}]`).forEach(o => o.classList.remove('selected'));
+                        opt.classList.add('selected');
+                        radio.checked = true;
+                    }
+                });
             });
-        });
+        }
+        bindSelector('data-pay-opt');
+        bindSelector('data-plan-opt');
     </script>
 }
