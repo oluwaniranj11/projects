@@ -8,6 +8,8 @@ using AtelierVerve.Data;
 using AtelierVerve.Models;
 using AtelierVerve.Services;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -47,10 +49,36 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = "/Account/Login";
     options.LogoutPath = "/Account/Logout";
     options.AccessDeniedPath = "/Account/AccessDenied";
+    options.Events.OnRedirectToLogin = ctx =>
+    {
+        if (ctx.Request.Path.StartsWithSegments("/api"))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        }
+        ctx.Response.Redirect(ctx.RedirectUri);
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToAccessDenied = ctx =>
+    {
+        if (ctx.Request.Path.StartsWithSegments("/api"))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        }
+        ctx.Response.Redirect(ctx.RedirectUri);
+        return Task.CompletedTask;
+    };
 });
 
-// Register live Google / Apple OAuth when keys are configured in appsettings
+// Register JWT Bearer authentication alongside Identity cookies + Google / Apple OAuth
 var authBuilder = builder.Services.AddAuthentication();
+authBuilder.AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
+{
+    options.TokenValidationParameters = JwtTokenService.BuildValidationParameters(
+        builder.Configuration,
+        builder.Environment.ContentRootPath);
+});
 var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
 var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
 if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(googleClientSecret))
@@ -100,11 +128,57 @@ if (!string.IsNullOrWhiteSpace(appleClientId) && !string.IsNullOrWhiteSpace(appl
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
+    c.SwaggerDoc("identity", new OpenApiInfo
+    {
+        Title = "AtelierVerve Identity Service API",
+        Version = "v1",
+        Description = "Authentication, JWT token issuance, Customer Email OTP verification, Google/Apple Social Login (Non-Admin Only), Progressive Role Onboarding & Identity Profile."
+    });
+    c.SwaggerDoc("core", new OpenApiInfo
+    {
+        Title = "AtelierVerve Core Storefront API",
+        Version = "v1",
+        Description = "Catalog search, Cart & Promo engine, Wishlist, Stock Alerts, AI Shopping Concierge, Payment Webhooks & System Health."
+    });
+    c.SwaggerDoc("marketplace", new OpenApiInfo
+    {
+        Title = "AtelierVerve Vendor & Agent Service API",
+        Version = "v1",
+        Description = "JForce Sales Agent commissions/referrals and Multi-Vendor Inventory & Escrow Payout endpoints."
+    });
+    c.SwaggerDoc("admin", new OpenApiInfo
+    {
+        Title = "AtelierVerve Admin Service API",
+        Version = "v1",
+        Description = "Profit Margin & Promo Leakage Intelligence and Admin AI Product Copy Drafting (SuperAdmin/Admin/Manager JWT or Cookie required)."
+    });
     c.SwaggerDoc("v1", new OpenApiInfo
     {
-        Title = "AtelierVerve Marketplace API",
+        Title = "AtelierVerve Gateway Service API",
         Version = "v1",
-        Description = "Interactive Swagger UI for testing Customer OTP, Google/Apple Social Login (Non-Admin Only), Progressive Onboarding, Cart, Promo Codes, AI Concierge, Sales Agents, Vendors, Escrow & Profit Margin Intelligence."
+        Description = "Unified gateway specification aggregating Identity, Core Storefront, Vendor & Agent, and Admin services."
+    });
+
+    c.DocInclusionPredicate((docName, apiDesc) =>
+    {
+        if (string.Equals(docName, "v1", StringComparison.OrdinalIgnoreCase))
+            return true;
+        return string.Equals(apiDesc.GroupName, docName, StringComparison.OrdinalIgnoreCase);
+    });
+
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Enter your JWT token obtained from /api/auth/login, /api/auth/verify-email-otp, or /api/auth/external-oauth (Swagger UI sends 'Authorization: Bearer {token}')."
+    });
+
+    c.AddSecurityRequirement(doc => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", doc)] = new List<string>()
     });
 });
 
@@ -130,6 +204,7 @@ builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<MarginIntelligenceService>();
 builder.Services.AddScoped<VendorEscrowService>();
 builder.Services.AddScoped<AiAssistantService>();
+builder.Services.AddScoped<JwtTokenService>();
 
 builder.Services.AddRazorPages(options =>
 {
@@ -142,10 +217,12 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AllowAnonymousToPage("/Orders/Track");
 });
 
+var dualAuthSchemes = new[] { IdentityConstants.ApplicationScheme, JwtBearerDefaults.AuthenticationScheme };
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy("RequireAdmin", policy => policy.RequireRole("SuperAdmin", "Admin", "Manager"))
-    .AddPolicy("RequireVendor", policy => policy.RequireRole("Vendor", "SuperAdmin", "Admin"))
-    .AddPolicy("RequireAgent", policy => policy.RequireRole("Agent", "SuperAdmin", "Admin"));
+    .SetDefaultPolicy(new AuthorizationPolicyBuilder(dualAuthSchemes).RequireAuthenticatedUser().Build())
+    .AddPolicy("RequireAdmin", policy => policy.AddAuthenticationSchemes(dualAuthSchemes).RequireRole("SuperAdmin", "Admin", "Manager"))
+    .AddPolicy("RequireVendor", policy => policy.AddAuthenticationSchemes(dualAuthSchemes).RequireRole("Vendor", "SuperAdmin", "Admin"))
+    .AddPolicy("RequireAgent", policy => policy.AddAuthenticationSchemes(dualAuthSchemes).RequireRole("Agent", "SuperAdmin", "Admin"));
 
 var app = builder.Build();
 
@@ -191,11 +268,36 @@ app.UseAuthorization();
 
 app.MapStaticAssets();
 app.UseSwagger();
+app.UseSwagger();
 app.UseSwaggerUI(c =>
 {
-    c.SwaggerEndpoint("/swagger/v1/swagger.json", "AtelierVerve API v1");
+    // Ordered so Identity Service loads first and users can switch definitions at top-right
+    c.SwaggerEndpoint("/swagger/identity/swagger.json", "Identity Service");
+    c.SwaggerEndpoint("/swagger/core/swagger.json", "Core Service");
+    c.SwaggerEndpoint("/swagger/marketplace/swagger.json", "Vendor & Agent Service");
+    c.SwaggerEndpoint("/swagger/admin/swagger.json", "Admin Service");
+    c.SwaggerEndpoint("/swagger/v1/swagger.json", "AtelierVerve Gateway Service");
     c.RoutePrefix = "swagger";
-    c.DocumentTitle = "AtelierVerve Swagger UI";
+    c.DocumentTitle = "AtelierVerve Gateway API Docs";
+    c.EnablePersistAuthorization();
+    c.DisplayRequestDuration();
+    c.HeadContent = """
+        <style>
+            .swagger-ui .topbar { padding-bottom: 10px; }
+            .gateway-note {
+                margin: 0;
+                padding: 10px 16px;
+                background: #f6f8fa;
+                border-left: 4px solid #141414;
+                font-family: sans-serif;
+                font-size: 13px;
+                color: #222;
+            }
+        </style>
+        <div class="gateway-note">
+            <strong>AtelierVerve Service Directory:</strong> Use the <em>Select a definition</em> dropdown at the top right to switch between <strong>Identity Service</strong>, <strong>Core Service</strong>, <strong>Vendor &amp; Agent Service</strong>, <strong>Admin Service</strong>, and <strong>AtelierVerve Gateway Service</strong>. Click <strong>Authorize</strong> to paste a JWT Bearer token from Identity Service.
+        </div>
+        """;
 });
 app.MapRazorPages()
    .WithStaticAssets();
@@ -207,23 +309,47 @@ app.MapGet("/health", async (ApplicationDbContext db) =>
     return canConnect
         ? Results.Ok(new { status = "healthy", utc = DateTime.UtcNow })
         : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
-}).WithTags("System");
+}).WithGroupName("core").WithTags("System");
 
 // Auth, Email OTP, Google/Apple Social Login (Non-Admin Only) & Progressive Role Onboarding APIs
-app.MapPost("/api/auth/login", async (ApiLoginRequest req, SignInManager<ApplicationUser> signInManager, UserManager<ApplicationUser> userManager) =>
+app.MapPost("/api/auth/login", async (ApiLoginRequest req, SignInManager<ApplicationUser> signInManager, UserManager<ApplicationUser> userManager, JwtTokenService jwt) =>
 {
     var user = await userManager.FindByEmailAsync(req.Email.Trim());
     if (user is null) return Results.Unauthorized();
     if (!user.EmailConfirmed)
         return Results.BadRequest(new { ok = false, requiresOtp = true, message = "Email not verified. Call /api/auth/verify-email-otp first." });
 
-    var res = await signInManager.PasswordSignInAsync(user, req.Password, isPersistent: true, lockoutOnFailure: true);
-    if (!res.Succeeded)
-        return Results.BadRequest(new { ok = false, lockedOut = res.IsLockedOut, requires2fa = res.RequiresTwoFactor, message = "Invalid credentials or 2FA required." });
+    var pwValid = await signInManager.CheckPasswordSignInAsync(user, req.Password, lockoutOnFailure: true);
+    if (pwValid.IsLockedOut)
+        return Results.BadRequest(new { ok = false, lockedOut = true, message = "Account locked due to repeated failed attempts." });
+    if (!pwValid.Succeeded)
+        return Results.Unauthorized();
 
-    var roles = await userManager.GetRolesAsync(user);
-    return Results.Ok(new { ok = true, email = user.Email, fullName = user.FullName, roles });
-}).WithTags("Auth & Onboarding");
+    if (await userManager.GetTwoFactorEnabledAsync(user))
+    {
+        var code = req.TwoFactorCode?.Replace(" ", "").Replace("-", "");
+        if (string.IsNullOrWhiteSpace(code))
+            return Results.BadRequest(new { ok = false, requires2fa = true, message = "Two-factor authenticator code required in twoFactorCode." });
+
+        var twoFaOk = await userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, code);
+        if (!twoFaOk)
+            return Results.BadRequest(new { ok = false, requires2fa = true, message = "Invalid two-factor authenticator code." });
+    }
+
+    await signInManager.SignInAsync(user, isPersistent: true);
+    var token = await jwt.IssueTokenAsync(user);
+    return Results.Ok(new
+    {
+        ok = true,
+        email = user.Email,
+        fullName = user.FullName,
+        roles = token.Roles,
+        accessToken = token.AccessToken,
+        tokenType = token.TokenType,
+        expiresInMinutes = token.ExpiresInMinutes,
+        expiresAtUtc = token.ExpiresAtUtc
+    });
+}).WithGroupName("identity").WithTags("Auth & Identity");
 
 app.MapPost("/api/auth/register-customer", async (ApiRegisterCustomerRequest req, UserManager<ApplicationUser> userManager, EmailService emails, IWebHostEnvironment env, IConfiguration config) =>
 {
@@ -252,13 +378,27 @@ app.MapPost("/api/auth/register-customer", async (ApiRegisterCustomerRequest req
         message = $"6-digit OTP sent to {user.Email}. Verify via /api/auth/verify-email-otp.",
         devPreviewOtp = showDevOtp ? otp : null
     });
-}).WithTags("Auth & Onboarding");
+}).WithGroupName("identity").WithTags("Customer OTP");
 
-app.MapPost("/api/auth/verify-email-otp", async (ApiVerifyOtpRequest req, UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager) =>
+app.MapPost("/api/auth/verify-email-otp", async (ApiVerifyOtpRequest req, UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, JwtTokenService jwt) =>
 {
     var user = await userManager.FindByEmailAsync(req.Email.Trim());
     if (user is null) return Results.NotFound(new { ok = false, message = "User not found." });
-    if (user.EmailConfirmed) return Results.Ok(new { ok = true, message = "Email already confirmed." });
+    if (user.EmailConfirmed)
+    {
+        var existingToken = await jwt.IssueTokenAsync(user);
+        return Results.Ok(new
+        {
+            ok = true,
+            message = "Email already confirmed.",
+            email = user.Email,
+            roles = existingToken.Roles,
+            accessToken = existingToken.AccessToken,
+            tokenType = existingToken.TokenType,
+            expiresInMinutes = existingToken.ExpiresInMinutes,
+            expiresAtUtc = existingToken.ExpiresAtUtc
+        });
+    }
     if (user.EmailOtpAttempts >= 5 || string.IsNullOrEmpty(user.EmailOtpCode) || user.EmailOtpExpiresAt < DateTime.UtcNow)
         return Results.BadRequest(new { ok = false, message = "OTP expired or attempts exceeded." });
 
@@ -275,10 +415,21 @@ app.MapPost("/api/auth/verify-email-otp", async (ApiVerifyOtpRequest req, UserMa
     user.EmailOtpAttempts = 0;
     await userManager.UpdateAsync(user);
     await signInManager.SignInAsync(user, isPersistent: true);
-    return Results.Ok(new { ok = true, message = "Email verified and signed in.", email = user.Email });
-}).WithTags("Auth & Onboarding");
+    var token = await jwt.IssueTokenAsync(user);
+    return Results.Ok(new
+    {
+        ok = true,
+        message = "Email verified and signed in.",
+        email = user.Email,
+        roles = token.Roles,
+        accessToken = token.AccessToken,
+        tokenType = token.TokenType,
+        expiresInMinutes = token.ExpiresInMinutes,
+        expiresAtUtc = token.ExpiresAtUtc
+    });
+}).WithGroupName("identity").WithTags("Customer OTP");
 
-app.MapPost("/api/auth/external-oauth", async (ApiExternalOAuthRequest req, UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, ApplicationDbContext db) =>
+app.MapPost("/api/auth/external-oauth", async (ApiExternalOAuthRequest req, UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, ApplicationDbContext db, JwtTokenService jwt) =>
 {
     var provider = req.Provider.Equals("Apple", StringComparison.OrdinalIgnoreCase) ? "Apple" : "Google";
     var role = new[] { "Customer", "Agent", "Vendor" }.FirstOrDefault(r => r.Equals(req.Role?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? "Customer";
@@ -316,6 +467,7 @@ app.MapPost("/api/auth/external-oauth", async (ApiExternalOAuthRequest req, User
         await userManager.AddLoginAsync(user, new UserLoginInfo(provider, pKey, provider));
 
     await signInManager.SignInAsync(user, isPersistent: true);
+    var token = await jwt.IssueTokenAsync(user);
 
     bool needsOnboarding = role switch
     {
@@ -330,9 +482,13 @@ app.MapPost("/api/auth/external-oauth", async (ApiExternalOAuthRequest req, User
         provider,
         role,
         needsOnboarding,
-        nextStepUrl = needsOnboarding ? $"/Account/CompleteOnboarding?role={role}&provider={provider}" : (role == "Vendor" ? "/Vendor" : role == "Agent" ? "/Agents" : "/Account/Dashboard")
+        nextStepUrl = needsOnboarding ? $"/Account/CompleteOnboarding?role={role}&provider={provider}" : (role == "Vendor" ? "/Vendor" : role == "Agent" ? "/Agents" : "/Account/Dashboard"),
+        accessToken = token.AccessToken,
+        tokenType = token.TokenType,
+        expiresInMinutes = token.ExpiresInMinutes,
+        expiresAtUtc = token.ExpiresAtUtc
     });
-}).WithTags("Auth & Onboarding");
+}).WithGroupName("identity").WithTags("Social OAuth (Non-Admin)");
 
 app.MapPost("/api/auth/complete-onboarding", async (ApiCompleteOnboardingRequest req, ClaimsPrincipal principal, UserManager<ApplicationUser> userManager, ApplicationDbContext db) =>
 {
@@ -399,7 +555,7 @@ app.MapPost("/api/auth/complete-onboarding", async (ApiCompleteOnboardingRequest
     }
 
     return Results.Ok(new { ok = true, role = "Customer", shippingAddress = user.DefaultShippingAddress });
-}).RequireAuthorization().WithTags("Auth & Onboarding");
+}).RequireAuthorization().WithGroupName("identity").WithTags("Role Onboarding");
 
 app.MapGet("/api/auth/me", async (ClaimsPrincipal principal, UserManager<ApplicationUser> userManager, ApplicationDbContext db) =>
 {
@@ -408,18 +564,18 @@ app.MapGet("/api/auth/me", async (ClaimsPrincipal principal, UserManager<Applica
     var roles = await userManager.GetRolesAsync(user);
     var vendor = await db.VendorProfiles.Where(v => v.UserId == user.Id).Select(v => new { v.BusinessName, Status = v.Status.ToString() }).FirstOrDefaultAsync();
     var agent = await db.AgentProfiles.Where(a => a.UserId == user.Id).Select(a => new { a.AgentCode, Status = a.Status.ToString() }).FirstOrDefaultAsync();
-    return Results.Ok(new { user.Email, user.FullName, user.EmailConfirmed, user.TwoFactorEnabled, roles, vendor, agent });
-}).RequireAuthorization().WithTags("Auth & Onboarding");
+    return Results.Ok(new { user.Email, user.FullName, user.EmailConfirmed, user.TwoFactorEnabled, authType = principal.Identity?.AuthenticationType, roles, vendor, agent });
+}).RequireAuthorization().WithGroupName("identity").WithTags("Auth & Identity");
 
 app.MapPost("/api/auth/logout", async (SignInManager<ApplicationUser> signInManager) =>
 {
     await signInManager.SignOutAsync();
     return Results.Ok(new { ok = true });
-}).WithTags("Auth & Onboarding");
+}).WithGroupName("identity").WithTags("Auth & Identity");
 
 // Cart & Promo APIs
 app.MapGet("/api/cart", async (CartService cart) =>
-    Results.Ok(await cart.GetCartAsync())).WithTags("Cart & Promos");
+    Results.Ok(await cart.GetCartAsync())).WithGroupName("core").WithTags("Cart & Promos");
 
 app.MapPost("/api/cart/add", async (CartAddRequest req, CartService cart) =>
 {
@@ -427,31 +583,31 @@ app.MapPost("/api/cart/add", async (CartAddRequest req, CartService cart) =>
     return result.Ok
         ? Results.Ok(new { ok = true, message = result.Message, cart = result.Cart })
         : Results.BadRequest(new { ok = false, message = result.Message, cart = result.Cart });
-}).WithTags("Cart & Promos");
+}).WithGroupName("core").WithTags("Cart & Promos");
 
 app.MapPost("/api/cart/update", async (CartUpdateRequest req, CartService cart) =>
 {
     var result = await cart.UpdateQuantityAsync(req.CartItemId, req.Quantity);
     return Results.Ok(new { ok = result.Ok, cart = result.Cart });
-}).WithTags("Cart & Promos");
+}).WithGroupName("core").WithTags("Cart & Promos");
 
 app.MapPost("/api/cart/remove", async (CartRemoveRequest req, CartService cart) =>
 {
     var updated = await cart.RemoveItemAsync(req.CartItemId);
     return Results.Ok(new { ok = true, cart = updated });
-}).WithTags("Cart & Promos");
+}).WithGroupName("core").WithTags("Cart & Promos");
 
 app.MapPost("/api/cart/promo", async (PromoRequest req, CartService cart) =>
 {
     var res = await cart.ApplyPromoCodeAsync(req.Code ?? string.Empty);
     return Results.Ok(new { ok = res.Ok, message = res.Message, cart = res.Cart });
-}).WithTags("Cart & Promos");
+}).WithGroupName("core").WithTags("Cart & Promos");
 
 app.MapPost("/api/cart/promo/remove", async (CartService cart) =>
 {
     await cart.RemovePromoCodeAsync();
     return Results.Ok(new { ok = true, cart = await cart.GetCartAsync() });
-}).WithTags("Cart & Promos");
+}).WithGroupName("core").WithTags("Cart & Promos");
 
 // Live Search
 app.MapGet("/api/products/search", async (string? q, ApplicationDbContext db) =>
@@ -481,7 +637,7 @@ app.MapGet("/api/products/search", async (string? q, ApplicationDbContext db) =>
         .ToListAsync();
 
     return Results.Ok(matches);
-}).WithTags("Catalog & Search");
+}).WithGroupName("core").WithTags("Catalog & Search");
 
 // Wishlist Toggle
 app.MapPost("/api/wishlist/toggle", async (WishlistToggleRequest req, ClaimsPrincipal user, ApplicationDbContext db) =>
@@ -504,7 +660,7 @@ app.MapPost("/api/wishlist/toggle", async (WishlistToggleRequest req, ClaimsPrin
     }
     await db.SaveChangesAsync();
     return Results.Ok(new { ok = true, saved });
-}).WithTags("Customer");
+}).RequireAuthorization().WithGroupName("core").WithTags("Customer");
 
 // Out-of-Stock Alert Subscription
 app.MapPost("/api/stock-alerts", async (StockAlertRequest req, ApplicationDbContext db) =>
@@ -521,7 +677,7 @@ app.MapPost("/api/stock-alerts", async (StockAlertRequest req, ApplicationDbCont
         await db.SaveChangesAsync();
     }
     return Results.Ok(new { ok = true, message = $"We will email {email} when size {size} restocks." });
-}).WithTags("Customer");
+}).WithGroupName("core").WithTags("Customer");
 
 // Role Summaries for Swagger Testing (Sales Agents, Vendors, Admin Margins)
 app.MapGet("/api/agent/summary", async (ClaimsPrincipal principal, ApplicationDbContext db) =>
@@ -538,7 +694,7 @@ app.MapGet("/api/agent/summary", async (ClaimsPrincipal principal, ApplicationDb
         Orders = ag.CommissionOrders.Count,
         HeldCommission = ag.CommissionOrders.Where(c => c.Status == CommissionStatus.HeldUntilDelivery).Sum(c => c.CommissionAmount)
     });
-}).RequireAuthorization("RequireAgent").WithTags("Sales Agents");
+}).RequireAuthorization("RequireAgent").WithGroupName("marketplace").WithTags("Sales Agents");
 
 app.MapGet("/api/vendor/summary", async (ClaimsPrincipal principal, ApplicationDbContext db) =>
 {
@@ -553,7 +709,7 @@ app.MapGet("/api/vendor/summary", async (ClaimsPrincipal principal, ApplicationD
         HeldEscrow = v.SubOrders.Where(s => s.EscrowStatus == EscrowStatus.HeldInEscrow).Sum(s => s.NetVendorPayout),
         ReleasedPayouts = v.SubOrders.Where(s => s.EscrowStatus == EscrowStatus.Released).Sum(s => s.NetVendorPayout)
     });
-}).RequireAuthorization("RequireVendor").WithTags("Vendors & Escrow");
+}).RequireAuthorization("RequireVendor").WithGroupName("marketplace").WithTags("Vendors & Escrow");
 
 app.MapGet("/api/margins/summary", async (ClaimsPrincipal principal, PermissionService perms, ApplicationDbContext db, MarginIntelligenceService margins) =>
 {
@@ -570,14 +726,14 @@ app.MapGet("/api/margins/summary", async (ClaimsPrincipal principal, PermissionS
         TotalShippingSubsidy = ledger.Sum(l => l.ShippingSubsidyLoss),
         Products = analyses
     });
-}).RequireAuthorization("RequireAdmin").WithTags("Admin & Margins");
+}).RequireAuthorization("RequireAdmin").WithGroupName("admin").WithTags("Margins & Intelligence");
 
 // Strictly Website-Scoped AI Concierge, Sales Agent & Admin Copilot (with multi-turn memory + uploads)
 app.MapPost("/api/assistant/chat", async (AssistantChatRequest req, ClaimsPrincipal user, AiAssistantService ai) =>
 {
     var reply = await ai.AskAsync(req.Message ?? string.Empty, req.History, user, req.AdminMode);
     return Results.Ok(reply);
-}).RequireRateLimiting("assistant").WithTags("AI Concierge");
+}).RequireRateLimiting("assistant").WithGroupName("core").WithTags("AI Concierge");
 
 app.MapPost("/api/assistant/upload-and-chat", async (
     HttpRequest request,
@@ -635,7 +791,7 @@ app.MapPost("/api/assistant/upload-and-chat", async (
 
     var reply = await ai.AskAsync(message, history, user, adminMode, attachment);
     return Results.Ok(reply);
-}).RequireRateLimiting("assistant").WithTags("AI Concierge");
+}).RequireRateLimiting("assistant").WithGroupName("core").WithTags("AI Concierge");
 
 app.MapPost("/api/admin/ai-draft-copy", async (AiDraftCopyRequest req, ClaimsPrincipal user, PermissionService perms, AiAssistantService ai) =>
 {
@@ -644,7 +800,7 @@ app.MapPost("/api/admin/ai-draft-copy", async (AiDraftCopyRequest req, ClaimsPri
 
     var draft = await ai.DraftProductCopyAsync(req.Name ?? "", req.Category ?? "", req.Material ?? "", req.Price);
     return Results.Ok(draft);
-}).RequireAuthorization("RequireAdmin").WithTags("Admin & Margins");
+}).RequireAuthorization("RequireAdmin").WithGroupName("admin").WithTags("Admin Catalog AI");
 
 // Signed Stripe & Paystack Payment Webhooks (Idempotent)
 app.MapPost("/api/webhooks/stripe", async (HttpRequest request, ApplicationDbContext db, PaymentService payments, EmailService emails) =>
@@ -669,7 +825,7 @@ app.MapPost("/api/webhooks/stripe", async (HttpRequest request, ApplicationDbCon
         }
     }
     return Results.Ok();
-}).WithTags("Webhooks");
+}).WithGroupName("core").WithTags("Webhooks");
 
 app.MapPost("/api/webhooks/paystack", async (HttpRequest request, ApplicationDbContext db, PaymentService payments, EmailService emails) =>
 {
@@ -692,7 +848,7 @@ app.MapPost("/api/webhooks/paystack", async (HttpRequest request, ApplicationDbC
         }
     }
     return Results.Ok();
-}).WithTags("Webhooks");
+}).WithGroupName("core").WithTags("Webhooks");
 
 app.Run();
 
@@ -740,7 +896,7 @@ public record WishlistToggleRequest(int ProductId);
 public record StockAlertRequest(int ProductId, string? Size, string? Email);
 public record AssistantChatRequest(string? Message, bool AdminMode = false, List<AiTurnDto>? History = null);
 public record AiDraftCopyRequest(string? Name, string? Category, string? Material, decimal Price);
-public record ApiLoginRequest(string Email, string Password);
+public record ApiLoginRequest(string Email, string Password, string? TwoFactorCode = null);
 public record ApiRegisterCustomerRequest(string FullName, string Email, string Password);
 public record ApiVerifyOtpRequest(string Email, string OtpCode);
 public record ApiExternalOAuthRequest(string Provider, string Email, string? FullName, string? Role = "Customer");
