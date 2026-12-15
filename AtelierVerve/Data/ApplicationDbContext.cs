@@ -34,6 +34,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<AgentCommissionOrder> AgentCommissionOrders => Set<AgentCommissionOrder>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+    public DbSet<UserRefreshToken> UserRefreshTokens => Set<UserRefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -42,6 +43,16 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<RolePermission>(entity =>
         {
             entity.HasIndex(rp => new { rp.RoleName, rp.PermissionKey }).IsUnique();
+        });
+
+        builder.Entity<UserRefreshToken>(entity =>
+        {
+            entity.HasIndex(rt => rt.TokenHash).IsUnique();
+            entity.HasIndex(rt => rt.UserId);
+            entity.HasOne(rt => rt.User)
+                  .WithMany()
+                  .HasForeignKey(rt => rt.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<Category>(entity =>

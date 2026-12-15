@@ -952,6 +952,20 @@ public static class DbInitializer
                 "UpdatedAt" TEXT NOT NULL
             );
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_SystemSettings_Key" ON "SystemSettings" ("Key");
+
+            CREATE TABLE IF NOT EXISTS "UserRefreshTokens" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_UserRefreshTokens" PRIMARY KEY AUTOINCREMENT,
+                "UserId" TEXT NOT NULL,
+                "TokenHash" TEXT NOT NULL,
+                "DeviceName" TEXT NOT NULL,
+                "IpAddress" TEXT NOT NULL,
+                "IssuedAt" TEXT NOT NULL,
+                "ExpiresAt" TEXT NOT NULL,
+                "RevokedAt" TEXT NULL,
+                CONSTRAINT "FK_UserRefreshTokens_AspNetUsers_UserId" FOREIGN KEY ("UserId") REFERENCES "AspNetUsers" ("Id") ON DELETE CASCADE
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_UserRefreshTokens_TokenHash" ON "UserRefreshTokens" ("TokenHash");
+            CREATE INDEX IF NOT EXISTS "IX_UserRefreshTokens_UserId" ON "UserRefreshTokens" ("UserId");
             """);
 
         // Add new columns on Orders table if upgrading from an older atelier.db
