@@ -1,0 +1,49 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Open Afterglow in VS Code (localhost:3000)",
+      "command": "${input:openLocalhost3000}",
+      "problemMatcher": []
+    },
+    {
+      "label": "Open Any Live Server in VS Code (Prompt URL)",
+      "command": "${input:openAnySimpleBrowser}",
+      "problemMatcher": []
+    },
+    {
+      "label": "Start Afterglow Dev Server",
+      "type": "shell",
+      "command": "npm --prefix afterglow run dev",
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": [
+          {
+            "regexp": ".",
+            "file": 1,
+            "location": 2,
+            "message": 3
+          }
+        ],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "next dev",
+          "endsPattern": "Ready in"
+        }
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "openLocalhost3000",
+      "type": "command",
+      "command": "simpleBrowser.show",
+      "args": ["http://localhost:3000"]
+    },
+    {
+      "id": "openAnySimpleBrowser",
+      "type": "command",
+      "command": "simpleBrowser.show"
+    }
+  ]
+}
